@@ -125,6 +125,9 @@
                         @foreach ($row->proponents as $proponent)
                             <div>{{ $proponent->name }} <span class="muted">&middot; {{ $proponent->section ?? '—' }}</span></div>
                         @endforeach
+                        @if (filled($row->adviser_name))
+                            <div>Adviser: {{ $row->adviser_name }}</div>
+                        @endif
                     </td>
                     <td>
                         @forelse ($row->comments as $comment)

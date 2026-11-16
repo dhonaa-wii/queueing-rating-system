@@ -48,6 +48,7 @@ class RecommendationSummaryService
      *     category_name: string,
      *     group_reference: ?string,
      *     project_title: ?string,
+     *     adviser_name: ?string,
      *     attempt_number: int,
      *     completed_at: \Illuminate\Support\Carbon|null,
      *     proponents: Collection<int, object{name: string, section: ?string, is_leader: bool}>,
@@ -174,6 +175,7 @@ class RecommendationSummaryService
                 'category_name' => $attempt->researchGroup->category?->name ?? '—',
                 'group_reference' => $attempt->researchGroup->group_reference,
                 'project_title' => $attempt->researchGroup->current_project_title,
+                'adviser_name' => $attempt->researchGroup->technical_adviser_name,
                 'attempt_number' => (int) $attempt->attempt_number,
                 'completed_at' => $attempt->completed_at,
                 'proponents' => $attempt->researchGroup->students

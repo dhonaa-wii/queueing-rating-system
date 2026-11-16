@@ -51,6 +51,9 @@
                             <span class="text-brand-muted">&middot; {{ $proponent->section ?? '—' }}</span>
                         </div>
                     @endforeach
+                    @if (filled($row->adviser_name))
+                        <div class="small">Adviser: {{ $row->adviser_name }}</div>
+                    @endif
                 </div>
 
                 <div>
