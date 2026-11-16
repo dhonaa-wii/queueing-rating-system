@@ -1,7 +1,7 @@
 {{--
     Expects: $adviserName (string, '' when the group recorded none),
     $isTitleProposal, $remarksSpanned (true when the first researcher row's
-    Remarks cell already spans this row).
+    Remarks cell already spans this row), $isTechPitch (optional).
 
     The technical adviser listed under the researchers like a member, labelled
     Adviser (user-directed 2026-10-04) — not scored, so the Individual cell
@@ -14,8 +14,8 @@
         @unless ($isTitleProposal)
             <td class="eval-info-value"></td>
         @endunless
-        @unless ($remarksSpanned)
+        @if (($isTechPitch ?? false) || ! $remarksSpanned)
             <td></td>
-        @endunless
+        @endif
     </tr>
 @endif

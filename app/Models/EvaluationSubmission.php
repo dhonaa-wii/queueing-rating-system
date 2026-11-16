@@ -35,6 +35,15 @@ class EvaluationSubmission extends Model
         ];
     }
 
+    public static function individualAndCriteriaFinalScore(?float $individualScore, ?float $criteriaScore): ?float
+    {
+        if ($individualScore === null || $criteriaScore === null) {
+            return null;
+        }
+
+        return round(($individualScore * 0.30) + ($criteriaScore * 0.70), 2);
+    }
+
     public function presentationAttempt(): BelongsTo
     {
         return $this->belongsTo(PresentationAttempt::class);

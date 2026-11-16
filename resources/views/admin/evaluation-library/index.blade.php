@@ -73,6 +73,9 @@
                                 @if ($mode)
                                     <span class="badge badge-muted-tint">{{ $mode->name }}</span>
                                 @endif
+                                @if ($preview?->isTechPitch())
+                                    <span class="badge badge-brand-tint">Tech Pitch</span>
+                                @endif
                             </div>
                         </div>
 

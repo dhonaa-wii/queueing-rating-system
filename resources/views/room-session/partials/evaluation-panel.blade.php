@@ -17,6 +17,7 @@
     $sections = $version->evaluationCriteria->whereNull('parent_criterion_id')->sortBy('sort_order')->values();
     $selectedMode = $version->applicablePresentationModes->first();
     $isTitleProposal = $selectedMode?->code === 'TITLE_PROPOSAL';
+    $isTechPitch = $version->isTechPitch();
     $readOnly = in_array($evaluationSubmission->submissionStatus?->code, ['SUBMITTED', 'FINALIZED', 'INVALIDATED'], true);
 
     $researchGroup = $attempt->researchGroup;
@@ -79,9 +80,9 @@
                 <tr>
                     <th>Researchers</th>
                     @unless ($isTitleProposal)
-                        <th>Individual<br>(Raw Score)</th>
+                        <th>{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
                     @endunless
-                    <th>Remarks</th>
+                    <th>{{ $isTechPitch ? 'Total/Final Score' : 'Remarks' }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -100,7 +101,19 @@
                                 @endif
                             </td>
                         @endunless
-                        @if ($loop->first)
+                        @if ($isTechPitch)
+                            @php
+                                $finalScore = \App\Models\EvaluationSubmission::individualAndCriteriaFinalScore(
+                                    $studentScore !== null ? (float) $studentScore : null,
+                                    $evaluationSubmission->weighted_total_score !== null ? (float) $evaluationSubmission->weighted_total_score : null,
+                                );
+                            @endphp
+                            <td class="eval-info-value">
+                                <span data-tech-pitch-final-score data-raw-score="{{ $studentScore ?? '' }}">
+                                    {{ $finalScore !== null ? number_format($finalScore, 2) : '___' }}
+                                </span> / 100
+                            </td>
+                        @elseif ($loop->first)
                             <td class="eval-remarks-cell" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
                                 @forelse ($version->presentationOutcomes as $outcome)
                                     {{-- Standard: the remark follows the score and is marked on submit. --}}
@@ -127,6 +140,7 @@
                     'adviserName' => $adviserName,
                     'isTitleProposal' => $isTitleProposal,
                     'remarksSpanned' => $students->isNotEmpty(),
+                    'isTechPitch' => $isTechPitch,
                 ])
             </tbody>
         </table>
@@ -167,8 +181,8 @@
             ])
 
             <div class="eval-paper-footer-box">
-                <strong>Total Score:</strong>
-                <span data-eval-total-score>{{ $evaluationSubmission->weighted_total_score !== null ? rtrim(rtrim(number_format($evaluationSubmission->weighted_total_score, 2), '0'), '.') : '___' }}</span> / 100
+                <strong>{{ $isTechPitch ? 'Criteria Score (70%)' : 'Total Score' }}:</strong>
+                <span data-eval-total-score data-eval-criteria-score="{{ $evaluationSubmission->weighted_total_score ?? '' }}">{{ $evaluationSubmission->weighted_total_score !== null ? rtrim(rtrim(number_format($evaluationSubmission->weighted_total_score, 2), '0'), '.') : '___' }}</span> / 100
             </div>
         @endif
 

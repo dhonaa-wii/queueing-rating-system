@@ -274,9 +274,7 @@ class GradeReportService
                     ->filter(fn ($value) => $value !== null);
                 $individualAvg = $individualScores->isNotEmpty() ? round($individualScores->avg(), 2) : null;
 
-                $total = ($individualAvg !== null && $groupGrade !== null)
-                    ? round(($individualAvg * 0.30) + ($groupGrade * 0.70), 2)
-                    : null;
+                $total = \App\Models\EvaluationSubmission::individualAndCriteriaFinalScore($individualAvg, $groupGrade);
 
                 $rows->push([
                     'student_id' => $student->id,

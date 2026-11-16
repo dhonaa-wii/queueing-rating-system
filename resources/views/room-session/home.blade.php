@@ -724,12 +724,28 @@
                 submitBtn.title = data.submitBlock || '';
             }
 
+            function updateTechPitchFinalScores() {
+                if (!evaluationPanel) return;
+                var criteriaScoreEl = evaluationPanel.querySelector('[data-eval-criteria-score]');
+                var criteriaScore = criteriaScoreEl ? parseFloat(criteriaScoreEl.dataset.evalCriteriaScore) : NaN;
+                evaluationPanel.querySelectorAll('[data-tech-pitch-final-score]').forEach(function (finalScoreEl) {
+                    var row = finalScoreEl.closest('tr');
+                    var input = row ? row.querySelector('[data-student-score-input]') : null;
+                    var rawScore = input ? parseFloat(input.value) : parseFloat(finalScoreEl.dataset.rawScore);
+                    finalScoreEl.textContent = Number.isFinite(rawScore) && Number.isFinite(criteriaScore)
+                        ? ((rawScore * 0.30) + (criteriaScore * 0.70)).toFixed(2)
+                        : '___';
+                });
+            }
+
             if (evaluationPanel) {
                 // A cleared individual grade disables Submit at once; the save
                 // on blur then confirms the real state.
                 evaluationPanel.addEventListener('input', function (event) {
                     var scoreInput = event.target.closest('[data-student-score-input]');
-                    if (!scoreInput || scoreInput.value.trim() !== '') return;
+                    if (!scoreInput) return;
+                    updateTechPitchFinalScores();
+                    if (scoreInput.value.trim() !== '') return;
                     var submitBtn = evaluationPanel.querySelector('[data-bs-target="#submit-evaluation-modal"]');
                     if (submitBtn) submitBtn.disabled = true;
                 });
@@ -759,7 +775,9 @@
                                     totalEl.textContent = result.data.totals.weighted !== null && result.data.totals.weighted !== undefined
                                         ? result.data.totals.weighted
                                         : '___';
+                                    totalEl.dataset.evalCriteriaScore = result.data.totals.weighted ?? '';
                                 }
+                                updateTechPitchFinalScores();
                             }
 
                             applySubmitState(result.data);

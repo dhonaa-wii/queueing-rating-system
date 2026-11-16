@@ -10,6 +10,8 @@
         @include('admin.evaluation-library.partials.tools-status', ['evaluationForm' => $evaluationForm, 'editingVersion' => $editingVersion, 'publishErrors' => $publishErrors, 'canEdit' => $canEdit, 'readOnly' => $readOnly])
         @include('admin.evaluation-library.partials.tools-mode', ['evaluationForm' => $evaluationForm, 'editingVersion' => $editingVersion, 'allModes' => $allModes, 'readOnly' => $readOnly])
         @include('admin.evaluation-library.partials.tools-letterhead', ['evaluationForm' => $evaluationForm, 'editingVersion' => $editingVersion, 'letterhead' => $letterhead, 'readOnly' => $readOnly])
-        @include('admin.evaluation-library.partials.tools-outcomes', ['evaluationForm' => $evaluationForm, 'editingVersion' => $editingVersion, 'allOutcomes' => $allOutcomes, 'readOnly' => $readOnly])
+        @unless ($editingVersion->isTechPitch())
+            @include('admin.evaluation-library.partials.tools-outcomes', ['evaluationForm' => $evaluationForm, 'editingVersion' => $editingVersion, 'allOutcomes' => $allOutcomes, 'readOnly' => $readOnly])
+        @endunless
     </div>
 </div>

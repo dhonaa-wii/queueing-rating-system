@@ -76,6 +76,7 @@
             $version = $submission->evaluationFormVersion;
             $sections = $version->evaluationCriteria->whereNull('parent_criterion_id')->sortBy('sort_order')->values();
             $isTitleProposal = $version->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL';
+            $isTechPitch = $version->isTechPitch();
 
             $researchGroup = $attempt->researchGroup;
             $students = $researchGroup->students->sortByDesc('is_leader')->values();
@@ -133,9 +134,9 @@
                     <tr>
                         <th>Researchers</th>
                         @unless ($isTitleProposal)
-                            <th class="center">Individual (Raw Score)</th>
+                            <th class="center">{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
                         @endunless
-                        <th class="remarks">Remarks</th>
+                        <th class="remarks">{{ $isTechPitch ? 'Total/Final Score' : 'Remarks' }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -146,7 +147,15 @@
                             @unless ($isTitleProposal)
                                 <td class="center">{{ $studentScore !== null ? $num($studentScore) : '—' }}</td>
                             @endunless
-                            @if ($loop->first)
+                            @if ($isTechPitch)
+                                @php
+                                    $finalScore = \App\Models\EvaluationSubmission::individualAndCriteriaFinalScore(
+                                        $studentScore !== null ? (float) $studentScore : null,
+                                        $submission->weighted_total_score !== null ? (float) $submission->weighted_total_score : null,
+                                    );
+                                @endphp
+                                <td class="center">{{ $finalScore !== null ? $num($finalScore) . ' / 100' : '—' }}</td>
+                            @elseif ($loop->first)
                                 <td class="remarks" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
                                     @forelse ($version->presentationOutcomes as $outcome)
                                         <div class="remark">{!! $submission->presentation_outcome_id == $outcome->id ? '[x]' : '[&nbsp;&nbsp;]' !!} {{ $outcome->name }}</div>
@@ -166,6 +175,9 @@
                             @unless ($isTitleProposal)
                                 <td class="center"></td>
                             @endunless
+                            @if ($isTechPitch)
+                                <td class="center"></td>
+                            @endif
                             @if ($students->isEmpty())
                                 <td></td>
                             @endif
@@ -189,7 +201,7 @@
                 @include('admin.reports.partials.evaluation-criteria-pdf', ['proposedTitleId' => null])
 
                 <div class="box">
-                    <strong>Total Score:</strong>
+                    <strong>{{ $isTechPitch ? 'Criteria Score (70%)' : 'Total Score' }}:</strong>
                     {{ $submission->weighted_total_score !== null ? $num($submission->weighted_total_score) : '___' }} / 100
                 </div>
             @endif

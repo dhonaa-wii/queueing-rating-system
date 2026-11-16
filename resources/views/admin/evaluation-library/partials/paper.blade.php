@@ -10,6 +10,7 @@
     $sections = $editingVersion->evaluationCriteria->whereNull('parent_criterion_id')->sortBy('sort_order')->values();
     $selectedMode = $editingVersion->applicablePresentationModes->first();
     $isTitleProposal = $selectedMode?->code === 'TITLE_PROPOSAL';
+    $isTechPitch = $editingVersion->isTechPitch();
     $illustrativeResearchers = ['Leader', 'Member 1', 'Member 2', 'Member 3'];
 @endphp
 
@@ -48,9 +49,9 @@
             <tr>
                 <th>Researchers</th>
                 @unless ($isTitleProposal)
-                    <th>Individual<br>(Raw Score)</th>
+                    <th>{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
                 @endunless
-                <th>Remarks</th>
+                <th>{{ $isTechPitch ? 'Total/Final Score' : 'Remarks' }}</th>
             </tr>
         </thead>
         <tbody>
@@ -60,7 +61,9 @@
                     @unless ($isTitleProposal)
                         <td class="eval-info-value"></td>
                     @endunless
-                    @if ($loop->first)
+                    @if ($isTechPitch)
+                        <td class="eval-info-value text-brand-muted">___ / 100</td>
+                    @elseif ($loop->first)
                         <td class="eval-remarks-cell" rowspan="{{ count($illustrativeResearchers) + 1 }}">
                             @forelse ($editingVersion->presentationOutcomes as $outcome)
                                 <div class="eval-remark-option">
@@ -78,6 +81,9 @@
                 @unless ($isTitleProposal)
                     <td class="eval-info-value"></td>
                 @endunless
+                @if ($isTechPitch)
+                    <td></td>
+                @endif
             </tr>
         </tbody>
     </table>
@@ -116,7 +122,7 @@
         ])
 
         <div class="eval-paper-footer-box">
-            <strong>Total Score:</strong> <span class="text-brand-muted">___ / 100</span>
+            <strong>{{ $isTechPitch ? 'Criteria Score (70%)' : 'Total Score' }}:</strong> <span class="text-brand-muted">___ / 100</span>
         </div>
     @endif
 

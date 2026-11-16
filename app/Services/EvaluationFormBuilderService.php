@@ -360,7 +360,21 @@ class EvaluationFormBuilderService
     {
         $this->assertEditable($version);
 
-        $version->applicablePresentationModes()->sync($modeIds);
+        DB::transaction(function () use ($version, $modeIds) {
+            $version->applicablePresentationModes()->sync($modeIds);
+            $version->update(['sheet_type' => EvaluationFormVersion::SHEET_STANDARD]);
+        });
+    }
+
+    public function setTechPitchMode(EvaluationFormVersion $version): void
+    {
+        $this->assertEditable($version);
+        $standardModeId = \App\Models\PresentationMode::where('code', 'STANDARD')->firstOrFail()->id;
+
+        DB::transaction(function () use ($version, $standardModeId) {
+            $version->applicablePresentationModes()->sync([$standardModeId]);
+            $version->update(['sheet_type' => EvaluationFormVersion::SHEET_TECH_PITCH]);
+        });
     }
 
     public function validateForPublish(EvaluationFormVersion $version): array

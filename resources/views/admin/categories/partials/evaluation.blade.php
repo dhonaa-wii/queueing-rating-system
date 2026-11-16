@@ -40,11 +40,11 @@
                                         <select name="evaluation_form_version_id" class="form-select form-select-sm" required aria-label="Evaluation form for {{ $track->name }}">
                                             <option value="">Select a form&hellip;</option>
                                             @foreach ($availableFormVersions as $version)
-                                                <option value="{{ $version->id }}" @selected($track->evaluation_form_version_id === $version->id)>{{ $version->evaluationForm->name }}</option>
+                                                <option value="{{ $version->id }}" @selected($track->evaluation_form_version_id === $version->id)>{{ $version->evaluationForm->name }}{{ $version->isTechPitch() ? ' · Tech Pitch' : '' }}</option>
                                             @endforeach
                                             {{-- A form assigned earlier that is no longer offered (unpublished, other mode) still shows as selected. --}}
                                             @if ($track->evaluationFormVersion && ! $availableFormVersions->contains('id', $track->evaluation_form_version_id))
-                                                <option value="{{ $track->evaluation_form_version_id }}" selected disabled>{{ $track->evaluationFormVersion->evaluationForm->name }}</option>
+                                                <option value="{{ $track->evaluation_form_version_id }}" selected disabled>{{ $track->evaluationFormVersion->evaluationForm->name }}{{ $track->evaluationFormVersion->isTechPitch() ? ' · Tech Pitch' : '' }}</option>
                                             @endif
                                         </select>
                                         <button type="submit" class="btn btn-brand btn-sm text-nowrap"><x-icon name="user-check" /> Assign</button>
@@ -59,7 +59,7 @@
     @else
         @if ($activeAssignment)
             <div class="alert alert-success">
-                Currently assigned: <strong>{{ $activeAssignment->evaluationFormVersion->evaluationForm->name }}</strong>
+                Currently assigned: <strong>{{ $activeAssignment->evaluationFormVersion->evaluationForm->name }}{{ $activeAssignment->evaluationFormVersion->isTechPitch() ? ' · Tech Pitch' : '' }}</strong>
                 since {{ $activeAssignment->effective_from->format('M j, Y') }}.
             </div>
         @else
@@ -76,7 +76,7 @@
                 <select name="evaluation_form_version_id" class="form-select" required>
                     <option value="">Select a form&hellip;</option>
                     @foreach ($availableFormVersions as $version)
-                        <option value="{{ $version->id }}">{{ $version->evaluationForm->name }}</option>
+                        <option value="{{ $version->id }}">{{ $version->evaluationForm->name }}{{ $version->isTechPitch() ? ' · Tech Pitch' : '' }}</option>
                     @endforeach
                 </select>
                 <button type="submit" class="btn btn-brand text-nowrap"><x-icon name="user-check" /> Assign Form</button>

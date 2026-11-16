@@ -11,6 +11,10 @@ class EvaluationFormVersion extends Model
 {
     const UPDATED_AT = null;
 
+    public const SHEET_STANDARD = 'STANDARD';
+
+    public const SHEET_TECH_PITCH = 'TECH_PITCH';
+
     protected $fillable = [
         'evaluation_form_id',
         'version_number',
@@ -21,6 +25,7 @@ class EvaluationFormVersion extends Model
         'scale_min',
         'scale_max',
         'show_letterhead',
+        'sheet_type',
         'created_by',
         'activated_at',
         'retired_at',
@@ -94,15 +99,20 @@ class EvaluationFormVersion extends Model
         return $this->belongsToMany(PresentationMode::class, 'evaluation_form_version_presentation_modes');
     }
 
+    public function isTechPitch(): bool
+    {
+        return $this->sheet_type === self::SHEET_TECH_PITCH;
+    }
+
     /**
-     * Score bands to print under the rating legend. Empty for a Title Proposal
-     * form, whose remark is still picked rather than graded from the score.
+     * Score bands to print under the rating legend. Empty for Title Proposal
+     * and Tech Pitch sheets, which do not print outcome remarks.
      */
     public function remarkBands(): array
     {
         $this->loadMissing('applicablePresentationModes', 'presentationOutcomes');
 
-        if ($this->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL') {
+        if ($this->isTechPitch() || $this->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL') {
             return [];
         }
 
