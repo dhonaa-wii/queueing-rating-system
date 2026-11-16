@@ -5,7 +5,7 @@
 <table class="criteria">
     <thead>
         <tr>
-            <th>Performance Indicators (Group Rating)</th>
+            <th>Performance Indicators @unless ($version->isTechPitch())(Group Rating)@endunless</th>
             <th class="rating">Rating ({{ $version->scale_min }}&ndash;{{ $version->scale_max }})</th>
         </tr>
     </thead>

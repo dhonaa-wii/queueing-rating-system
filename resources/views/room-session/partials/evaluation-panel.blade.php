@@ -82,7 +82,7 @@
                     @unless ($isTitleProposal)
                         <th>{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
                     @endunless
-                    <th>{{ $isTechPitch ? 'Total/Final Score' : 'Remarks' }}</th>
+                    <th>{{ $isTechPitch ? 'final score' : 'Remarks' }}</th>
                 </tr>
             </thead>
             <tbody>

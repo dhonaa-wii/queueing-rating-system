@@ -11,7 +11,7 @@
 <table class="eval-paper-criteria-table">
     <thead>
         <tr>
-            <th style="width: 62%;">Performance Indicators <span class="text-brand-muted fw-normal">(Group Rating)</span></th>
+            <th style="width: 62%;">Performance Indicators @unless ($version->isTechPitch())<span class="text-brand-muted fw-normal">(Group Rating)</span>@endunless</th>
             <th>Rating ({{ $version->scale_min }}&ndash;{{ $version->scale_max }})</th>
         </tr>
     </thead>
