@@ -417,7 +417,9 @@ class RoomSessionController extends Controller
                     'scaleLabels',
                     'presentationOutcomes',
                     'applicablePresentationModes',
-                    'evaluationCriteria' => fn ($criteriaQuery) => $criteriaQuery->orderBy('sort_order'),
+                    'evaluationCriteria' => fn ($criteriaQuery) => $criteriaQuery
+                        ->with(['criterionScope', 'childCriteria.criterionScope'])
+                        ->orderBy('sort_order'),
                 ]),
             ])
             ->first();

@@ -84,7 +84,7 @@
     @endif
 
     <div class="heading">
-        <div class="eyebrow">{{ $isGroups ? 'Ranked by Group Grade' : 'Ranked by Individual Grade Avg.' }}</div>
+        <div class="eyebrow">{{ $isGroups ? ($isTechPitch ? 'Ranked by Pitch Grade' : 'Ranked by Group Grade') : ($isTechPitch ? 'Ranked by Presenter Grade' : 'Ranked by Individual Grade Avg.') }}</div>
         <h1>{{ $heading }}</h1>
         <div class="sub">{{ $category->name }} &middot; {{ $category->academicYear->name ?? '—' }} &middot; {{ $category->semester->name ?? '—' }}</div>
         @if ($filterLabel !== '')<div class="filters">{{ $filterLabel }}</div>@endif
@@ -95,7 +95,7 @@
             <tr>
                 <th class="rank">Rank</th>
                 <th>{{ $isGroups ? 'Group' : 'Presenter' }}</th>
-                <th>{{ $isGroups ? 'Members' : 'Project Title' }}</th>
+                <th>{{ $isGroups ? ($isTechPitch ? 'Presenter' : 'Members') : 'Project Title' }}</th>
                 <th class="num">Score</th>
             </tr>
         </thead>
@@ -112,7 +112,7 @@
                             <div class="name">{{ $item->name }}</div>
                         @endif
                     </td>
-                    <td class="muted">{{ $isGroups ? $item->members->implode(', ') : ($item->project_title ?? '—') }}</td>
+                    <td class="muted">{{ $isGroups ? ($isTechPitch ? $item->presenter : $item->members->implode(', ')) : ($item->project_title ?? '—') }}</td>
                     <td class="num">{{ number_format($item->score, 2) }}</td>
                 </tr>
             @empty

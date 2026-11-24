@@ -11,7 +11,9 @@
     $selectedMode = $editingVersion->applicablePresentationModes->first();
     $isTitleProposal = $selectedMode?->code === 'TITLE_PROPOSAL';
     $isTechPitch = $editingVersion->isTechPitch();
-    $illustrativeResearchers = ['Leader', 'Member 1', 'Member 2', 'Member 3'];
+    $illustrativeResearchers = [$isTechPitch ? 'Presenter' : 'Leader', 'Member 1', 'Member 2', 'Member 3'];
+    $presenterSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'PRESENTER')->values();
+    $pitchSections = $sections->filter(fn ($section) => $section->criterionScope?->code !== 'PRESENTER')->values();
 @endphp
 
 <div class="eval-paper">
@@ -47,22 +49,34 @@
     <table class="eval-paper-researchers-table">
         <thead>
             <tr>
-                <th>Researchers</th>
+                <th>{{ $isTechPitch ? 'Presenter' : 'Researchers' }}</th>
                 @unless ($isTitleProposal)
-                    <th>{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
+                    <th>{{ $isTechPitch ? 'Presenter Grade' : 'Individual (Raw Score)' }}</th>
                 @endunless
-                <th>{{ $isTechPitch ? 'final score' : 'Remarks' }}</th>
+                @unless ($isTechPitch)
+                    <th>Remarks</th>
+                @endunless
             </tr>
         </thead>
         <tbody>
             @foreach ($illustrativeResearchers as $role)
                 <tr>
                     <td class="text-brand-muted">{{ $loop->iteration }}. {{ $role }} <span class="eval-illustrative-tag">(auto-filled)</span></td>
-                    @unless ($isTitleProposal)
-                        <td class="eval-info-value"></td>
-                    @endunless
                     @if ($isTechPitch)
-                        <td class="eval-info-value text-brand-muted">___ / 100</td>
+                        <td class="eval-info-value text-brand-muted">{{ $loop->first ? '___ / 100' : '' }}</td>
+                    @elseif (! $isTitleProposal)
+                        <td class="eval-info-value"></td>
+                        @if ($loop->first)
+                            <td class="eval-remarks-cell" rowspan="{{ count($illustrativeResearchers) + 1 }}">
+                                @forelse ($editingVersion->presentationOutcomes as $outcome)
+                                    <div class="eval-remark-option">
+                                        <span class="eval-checkbox-glyph">&#9633;</span> {{ $outcome->name }}
+                                    </div>
+                                @empty
+                                    <span class="text-brand-muted small">&mdash;</span>
+                                @endforelse
+                            </td>
+                        @endif
                     @elseif ($loop->first)
                         <td class="eval-remarks-cell" rowspan="{{ count($illustrativeResearchers) + 1 }}">
                             @forelse ($editingVersion->presentationOutcomes as $outcome)
@@ -78,11 +92,8 @@
             @endforeach
             <tr class="eval-adviser-row">
                 <td class="text-brand-muted">Adviser <span class="eval-illustrative-tag">(auto-filled)</span></td>
-                @unless ($isTitleProposal)
+                @if ($isTechPitch || ! $isTitleProposal)
                     <td class="eval-info-value"></td>
-                @endunless
-                @if ($isTechPitch)
-                    <td></td>
                 @endif
             </tr>
         </tbody>
@@ -108,22 +119,49 @@
             'editingVersion' => $editingVersion,
             'sections' => $sections,
             'tableReadOnly' => $readOnly,
+            'scopeCode' => 'GROUP',
         ])
 
         <div class="eval-paper-footer-box">
             <strong>Approved Title:</strong> <span class="text-brand-muted">___</span>
         </div>
     @else
-        @include('admin.evaluation-library.partials.criteria-table', [
-            'evaluationForm' => $evaluationForm,
-            'editingVersion' => $editingVersion,
-            'sections' => $sections,
-            'tableReadOnly' => $readOnly,
-        ])
+        @if ($isTechPitch)
+            <h4 class="eval-tools-heading">Presenter Criteria</h4>
+            @include('admin.evaluation-library.partials.criteria-table', [
+                'evaluationForm' => $evaluationForm,
+                'editingVersion' => $editingVersion,
+                'sections' => $presenterSections,
+                'tableReadOnly' => $readOnly,
+                'scopeCode' => 'PRESENTER',
+            ])
+            <h4 class="eval-tools-heading mt-3">Innovative Pitch Criteria</h4>
+            @include('admin.evaluation-library.partials.criteria-table', [
+                'evaluationForm' => $evaluationForm,
+                'editingVersion' => $editingVersion,
+                'sections' => $pitchSections,
+                'tableReadOnly' => $readOnly,
+                'scopeCode' => 'GROUP',
+            ])
+            <div class="eval-paper-footer-box">
+                <strong>Presenter Grade:</strong> <span class="text-brand-muted">___ / 100</span>
+            </div>
+            <div class="eval-paper-footer-box">
+                <strong>Innovative Pitch Grade:</strong> <span class="text-brand-muted">___ / 100</span>
+            </div>
+        @else
+            @include('admin.evaluation-library.partials.criteria-table', [
+                'evaluationForm' => $evaluationForm,
+                'editingVersion' => $editingVersion,
+                'sections' => $sections,
+                'tableReadOnly' => $readOnly,
+                'scopeCode' => 'GROUP',
+            ])
 
-        <div class="eval-paper-footer-box">
-            <strong>{{ $isTechPitch ? 'Criteria Score (70%)' : 'Total Score' }}:</strong> <span class="text-brand-muted">___ / 100</span>
-        </div>
+            <div class="eval-paper-footer-box">
+                <strong>Total Score:</strong> <span class="text-brand-muted">___ / 100</span>
+            </div>
+        @endif
     @endif
 
     <div class="eval-paper-footer-box">

@@ -75,6 +75,8 @@ class EvaluationFormController extends Controller
 
         $editingVersion?->load([
             'evaluationCriteria' => fn ($q) => $q->orderBy('sort_order'),
+            'evaluationCriteria.criterionScope',
+            'evaluationCriteria.childCriteria.criterionScope',
             'scaleLabels',
             'presentationOutcomes',
             'applicablePresentationModes',

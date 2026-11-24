@@ -26,26 +26,35 @@ class GradeSpreadsheetExporter
      * require payment) — each is its own column, labelled with the type's
      * own name. $columns are the optional columns the admin picked in the
      * export modal (GradeReportService::optionalExportColumns() keys); null
-     * means all of them. Name, Section and Track are always exported.
+     * means all of them. Tech Pitch always exports Registered Title and
+     * Presenter; Standard always exports Name, Section and Track.
      */
     public function build(PresentationCategory $category, Collection $rows, ?string $filterLabel = null, ?Collection $paymentTypes = null, ?array $columns = null): Spreadsheet
     {
         $paymentTypes ??= collect();
-        $optional = GradeReportService::optionalExportColumns($paymentTypes);
+        $category->loadMissing('presentationMode');
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+        $optional = GradeReportService::optionalExportColumns($paymentTypes, $isTechPitch);
         $columns ??= array_keys($optional);
 
         // [header, value(row), horizontal alignment, two-decimal number]
-        $definitions = [
-            ['Name', fn ($r) => $r['name'], null, false],
-            ['Section', fn ($r) => $r['section'] ?? '', null, false],
-            ['Track', fn ($r) => $r['track_name'] ?? '', null, false],
-        ];
+        $definitions = $isTechPitch
+            ? [
+                ['Registered Title', fn ($r) => $r['project_title'] ?? '', null, false],
+                ['Presenter', fn ($r) => $r['name'], null, false],
+            ]
+            : [
+                ['Name', fn ($r) => $r['name'], null, false],
+                ['Section', fn ($r) => $r['section'] ?? '', null, false],
+                ['Track', fn ($r) => $r['track_name'] ?? '', null, false],
+            ];
 
         foreach ($columns as $key) {
             $definitions[] = match (true) {
                 $key === 'group' => ['Group', fn ($r) => $r['group_reference'], null, false],
                 $key === 'individual_avg' => ['Individual Grade Avg.', fn ($r) => $r['individual_avg'], Alignment::HORIZONTAL_RIGHT, true],
-                $key === 'group_grade' => ['Group Grade', fn ($r) => $r['group_grade'], Alignment::HORIZONTAL_RIGHT, true],
+                $key === 'presenter_grade' => ['Presenter Grade', fn ($r) => $r['presenter_grade'], Alignment::HORIZONTAL_RIGHT, true],
+                $key === 'group_grade' => [$isTechPitch ? 'Pitch Grade' : 'Group Grade', fn ($r) => $r['group_grade'], Alignment::HORIZONTAL_RIGHT, true],
                 $key === 'total' => ['Total', fn ($r) => $r['total'], Alignment::HORIZONTAL_RIGHT, true],
                 $key === 'remarks' => ['Remarks', fn ($r) => $r['outcome'] ?? '', null, false],
                 $key === 'attempt' => ['Attempt', fn ($r) => $r['attempt_number'], Alignment::HORIZONTAL_CENTER, false],

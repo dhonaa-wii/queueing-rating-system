@@ -11,6 +11,7 @@ class CriterionScopeSeeder extends Seeder
     {
         $scopes = [
             ['code' => 'GROUP', 'name' => 'Group'],
+            ['code' => 'PRESENTER', 'name' => 'Presenter'],
             ['code' => 'INDIVIDUAL_STUDENT', 'name' => 'Individual Student'],
         ];
 

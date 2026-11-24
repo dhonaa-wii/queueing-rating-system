@@ -42,13 +42,16 @@ class GradePdfExporter
         ?array $columns = null,
     ): string {
         $showLetterhead = $letterhead && $letterhead->hasContent();
-        $optional = GradeReportService::optionalExportColumns($paymentTypes);
+        $category->loadMissing('presentationMode');
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+        $optional = GradeReportService::optionalExportColumns($paymentTypes, $isTechPitch);
         $columns ??= array_keys($optional);
 
         $html = view('admin.reports.grades-pdf', [
             'columns' => $columns,
             'columnLabels' => $optional,
             'category' => $category,
+            'isTechPitch' => $isTechPitch,
             'rows' => $rows,
             'filterLabel' => $filterLabel,
             'paymentTypes' => $paymentTypes,
@@ -143,9 +146,11 @@ class GradePdfExporter
         string $filterLabel = '',
     ): string {
         $showLetterhead = $letterhead && $letterhead->hasContent();
+        $category->loadMissing('presentationMode');
 
         $html = view('admin.reports.top-pdf', [
             'category' => $category,
+            'isTechPitch' => $category->presentationMode?->code === 'TECH_PITCH',
             'type' => $type,
             'rows' => $rows,
             'filterLabel' => $filterLabel,

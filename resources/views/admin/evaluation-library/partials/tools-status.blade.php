@@ -8,7 +8,9 @@
 --}}
 @php
     $sections = $editingVersion->evaluationCriteria->whereNull('parent_criterion_id');
-    $weightTotal = round((float) $sections->sum('weight'), 2);
+    $presenterSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'PRESENTER');
+    $pitchSections = $sections->filter(fn ($section) => $section->criterionScope?->code !== 'PRESENTER');
+    $isTechPitch = $editingVersion->isTechPitch();
     $isDraft = $editingVersion->isDraft();
 @endphp
 
@@ -22,13 +24,24 @@
         </span>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="small text-brand-muted">Weight total</span>
-        {{-- Recomputed live from the weight inputs as they are typed (see
-             workspace-scripts.blade.php); this server value is the starting
-             point and what a refresh restores it to. --}}
-        <span class="badge {{ abs($weightTotal - 100) < 0.01 ? 'badge-success-tint' : 'badge-danger-tint' }}" data-weight-total>{{ $weightTotal }}%</span>
-    </div>
+    @if ($isTechPitch)
+        @foreach ([
+            'PRESENTER' => ['label' => 'Presenter Criteria', 'sections' => $presenterSections],
+            'GROUP' => ['label' => 'Innovative Pitch Criteria', 'sections' => $pitchSections],
+        ] as $scope => $rubric)
+            @php $weightTotal = round((float) $rubric['sections']->sum('weight'), 2); @endphp
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small text-brand-muted">{{ $rubric['label'] }}</span>
+                <span class="badge {{ abs($weightTotal - 100) < 0.01 ? 'badge-success-tint' : 'badge-danger-tint' }}" data-weight-total="{{ $scope }}">{{ $weightTotal }}%</span>
+            </div>
+        @endforeach
+    @else
+        @php $weightTotal = round((float) $sections->sum('weight'), 2); @endphp
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small text-brand-muted">Weight total</span>
+            <span class="badge {{ abs($weightTotal - 100) < 0.01 ? 'badge-success-tint' : 'badge-danger-tint' }}" data-weight-total="GROUP">{{ $weightTotal }}%</span>
+        </div>
+    @endif
 
     @if ($isDraft)
         @if ($publishErrors !== [])

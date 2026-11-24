@@ -134,23 +134,6 @@
                 }
             });
 
-            body.addEventListener('input', function (event) {
-                const input = event.target.closest('[data-sheet-edit-form] .sheet-edit-score');
-                if (! input) return;
-
-                const form = input.closest('[data-sheet-edit-form]');
-                const criteriaScoreEl = form.querySelector('[data-eval-criteria-score]');
-                const criteriaScore = criteriaScoreEl ? parseFloat(criteriaScoreEl.dataset.evalCriteriaScore) : NaN;
-                const row = input.closest('tr');
-                const finalScoreEl = row && row.querySelector('[data-tech-pitch-final-score]');
-                if (! finalScoreEl) return;
-
-                const rawScore = parseFloat(input.value);
-                finalScoreEl.textContent = Number.isFinite(rawScore) && Number.isFinite(criteriaScore)
-                    ? ((rawScore * 0.30) + (criteriaScore * 0.70)).toFixed(2)
-                    : '___';
-            });
-
             body.addEventListener('submit', function (event) {
                 const form = event.target.closest('[data-sheet-edit-form]');
                 if (! form) return;

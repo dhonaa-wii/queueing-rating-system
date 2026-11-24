@@ -9,7 +9,7 @@
 @php
     $isGroups = $type === 'groups';
     $heading = $isGroups ? 'Top 5 Best Groups' : 'Top 5 Best Presenters';
-    $topQuery = array_filter(['section' => $topFilters['section'], 'track' => $topFilters['track']]);
+    $topQuery = $isTechPitch ? [] : array_filter(['section' => $topFilters['section'], 'track' => $topFilters['track']]);
 @endphp
 
 <div class="rp-top-toolbar">
@@ -19,6 +19,7 @@
     </div>
 
     <div class="rp-top-actions">
+        @unless ($isTechPitch)
         <form method="GET" action="{{ route('admin.reports.grades', $category) }}" class="d-flex flex-wrap gap-2">
             <input type="hidden" name="top" value="{{ $type }}">
 
@@ -43,6 +44,7 @@
 
             <noscript><button type="submit" class="btn btn-sm btn-brand"><x-icon name="filter" /> Apply</button></noscript>
         </form>
+        @endunless
 
         <a href="{{ route('admin.reports.grades', $category) }}" class="btn btn-sm btn-outline-brand">
             <x-icon name="arrow-left" /> Back to Grades
@@ -80,27 +82,38 @@
 
                     @if ($isGroups)
                         <div class="rp-best-title" title="{{ $item->project_title }}">{{ $item->project_title ?? '—' }}</div>
-                        <div class="rp-best-members">{{ $item->members->implode(' · ') }}</div>
+                        <div class="rp-best-members">{{ $isTechPitch ? $item->presenter : $item->members->implode(' · ') }}</div>
                     @else
                         <div class="rp-best-title">{{ $item->name }}</div>
                         <div class="rp-best-members">{{ $item->project_title ?? '—' }}</div>
                     @endif
                 </div>
 
-                <div class="rp-top-stats">
-                    <div class="rp-top-stat">
-                        <span class="rp-top-stat-value">{{ number_format($item->group_grade, 2) }}</span>
-                        <span class="rp-top-stat-label">Group Grade</span>
+                @if ($isTechPitch)
+                    @unless ($isGroups)
+                        <div class="rp-top-stats">
+                            <div class="rp-top-stat">
+                                <span class="rp-top-stat-value">{{ number_format($item->group_grade, 2) }}</span>
+                                <span class="rp-top-stat-label">Pitch Grade</span>
+                            </div>
+                        </div>
+                    @endunless
+                @else
+                    <div class="rp-top-stats">
+                        <div class="rp-top-stat">
+                            <span class="rp-top-stat-value">{{ number_format($item->group_grade, 2) }}</span>
+                            <span class="rp-top-stat-label">Group Grade</span>
+                        </div>
+                        <div class="rp-top-stat">
+                            <span class="rp-top-stat-value">{{ number_format($isGroups ? $item->members_individual_avg : $item->individual_avg, 2) }}</span>
+                            <span class="rp-top-stat-label">{{ $isGroups ? 'Members Ind. Avg.' : 'Individual Avg.' }}</span>
+                        </div>
                     </div>
-                    <div class="rp-top-stat">
-                        <span class="rp-top-stat-value">{{ number_format($isGroups ? $item->members_individual_avg : $item->individual_avg, 2) }}</span>
-                        <span class="rp-top-stat-label">{{ $isGroups ? 'Members Ind. Avg.' : 'Individual Avg.' }}</span>
-                    </div>
-                </div>
+                @endif
 
                 <div class="rp-best-score">
                     <span class="rp-best-score-value">{{ number_format($item->score, 2) }}</span>
-                    <span class="rp-best-score-label">Score</span>
+                    <span class="rp-best-score-label">{{ $isTechPitch ? ($isGroups ? 'Pitch Grade' : 'Presenter Grade') : 'Score' }}</span>
                 </div>
             </div>
         @endforeach

@@ -1,6 +1,6 @@
 {{--
     Best Presenter card body (Reports > Generated Grades) — the student with
-    the highest Individual Grade Avg., mirroring the Best Group card above it
+    the highest presenter score, mirroring the Best Group card above it
     (partials/best-groups) and refreshed by the same 30s swap.
 --}}
 @php($leader = $bestPresenters->first())
@@ -31,7 +31,7 @@
         </div>
         <div class="rp-best-score">
             <span class="rp-best-score-value">{{ number_format($leader->score, 2) }}</span>
-            <span class="rp-best-score-label">Score</span>
+            <span class="rp-best-score-label">{{ $isTechPitch ? 'Presenter Grade' : 'Score' }}</span>
         </div>
     </div>
 @else

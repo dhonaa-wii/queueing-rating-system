@@ -11,10 +11,14 @@
 @if ($adviserName !== '')
     <tr class="eval-adviser-row">
         <td>{{ $adviserName }} (Adviser)</td>
-        @unless ($isTitleProposal)
+        @if ($isTechPitch ?? false)
             <td class="eval-info-value"></td>
-        @endunless
-        @if (($isTechPitch ?? false) || ! $remarksSpanned)
+        @elseif (! $isTitleProposal)
+            <td class="eval-info-value"></td>
+            @unless ($remarksSpanned)
+                <td></td>
+            @endunless
+        @elseif (! $remarksSpanned)
             <td></td>
         @endif
     </tr>

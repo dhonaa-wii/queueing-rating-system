@@ -172,14 +172,17 @@ class EvaluationFormBuilderService
     public function addSection(EvaluationFormVersion $version, array $data, ?string $position = null, ?int $referenceId = null): EvaluationCriterion
     {
         $this->assertEditable($version);
+        $scopeCode = $version->isTechPitch() ? ($data['scope'] ?? 'GROUP') : 'GROUP';
+        $scope = CriterionScope::where('code', $scopeCode)->firstOrFail();
 
-        return DB::transaction(function () use ($version, $data, $position, $referenceId) {
-            $nextOrder = (int) $version->sections()->max('sort_order') + 1;
+        return DB::transaction(function () use ($version, $data, $position, $referenceId, $scope) {
+            $siblings = $version->sections()->where('criterion_scope_id', $scope->id)->orderBy('sort_order')->get();
+            $nextOrder = (int) $siblings->max('sort_order') + 1;
 
             $section = $version->evaluationCriteria()->create([
                 'parent_criterion_id' => null,
                 'name' => $data['name'],
-                'criterion_scope_id' => $this->defaultScopeId(),
+                'criterion_scope_id' => $scope->id,
                 'weight' => $data['weight'] ?? 0,
                 'maximum_score' => $version->scale_max,
                 'sort_order' => $nextOrder,
@@ -187,7 +190,7 @@ class EvaluationFormBuilderService
             ]);
 
             if ($position !== null) {
-                $this->reorderAfterInsert($version->sections()->orderBy('sort_order')->get(), $section, $position, $referenceId);
+                $this->reorderAfterInsert($siblings, $section, $position, $referenceId);
             }
 
             return $section->fresh();
@@ -222,7 +225,9 @@ class EvaluationFormBuilderService
         $this->assertEditable($section->evaluationFormVersion);
 
         $this->swapWithNeighbor(
-            $section->evaluationFormVersion->sections()->orderBy('sort_order')->get(),
+            $section->evaluationFormVersion->sections()
+                ->where('criterion_scope_id', $section->criterion_scope_id)
+                ->orderBy('sort_order')->get(),
             $section,
             $direction
         );
@@ -239,7 +244,7 @@ class EvaluationFormBuilderService
             $item = $section->childCriteria()->create([
                 'evaluation_form_version_id' => $version->id,
                 'name' => $data['name'],
-                'criterion_scope_id' => $this->defaultScopeId(),
+                'criterion_scope_id' => $section->criterion_scope_id,
                 'weight' => null,
                 'maximum_score' => $version->scale_max,
                 'sort_order' => $nextOrder,
@@ -366,14 +371,18 @@ class EvaluationFormBuilderService
         });
     }
 
-    public function setTechPitchMode(EvaluationFormVersion $version): void
+    public function setPresentationMode(EvaluationFormVersion $version, int $modeId): void
     {
         $this->assertEditable($version);
-        $standardModeId = \App\Models\PresentationMode::where('code', 'STANDARD')->firstOrFail()->id;
+        $mode = \App\Models\PresentationMode::findOrFail($modeId);
 
-        DB::transaction(function () use ($version, $standardModeId) {
-            $version->applicablePresentationModes()->sync([$standardModeId]);
-            $version->update(['sheet_type' => EvaluationFormVersion::SHEET_TECH_PITCH]);
+        DB::transaction(function () use ($version, $mode) {
+            $version->applicablePresentationModes()->sync([$mode->id]);
+            $version->update([
+                'sheet_type' => $mode->code === 'TECH_PITCH'
+                    ? EvaluationFormVersion::SHEET_TECH_PITCH
+                    : EvaluationFormVersion::SHEET_STANDARD,
+            ]);
         });
     }
 
@@ -381,10 +390,36 @@ class EvaluationFormBuilderService
     {
         $errors = [];
 
-        $sections = $version->sections()->with('childCriteria')->get();
+        $modeCode = $version->applicablePresentationModes()->first()?->code;
+
+        if ($version->applicablePresentationModes()->count() === 0) {
+            $errors[] = 'Select a presentation mode.';
+        } elseif ($modeCode === 'TECH_PITCH') {
+            $this->validateScopeForPublish($version, 'PRESENTER', 'Presenter Criteria', $errors);
+            $this->validateScopeForPublish($version, 'GROUP', 'Innovative Pitch Criteria', $errors);
+        } else {
+            $this->validateScopeForPublish($version, 'GROUP', 'Group Criteria', $errors);
+        }
+
+        // Remarks are optional on the sheet (user-directed 2026-10-23): a form
+        // may print only some of them, or none. A Standard sheet's remark is
+        // still graded from its score and recorded; the sheet just has no box
+        // for an outcome the form leaves out.
+
+        return $errors;
+    }
+
+    private function validateScopeForPublish(EvaluationFormVersion $version, string $scopeCode, string $label, array &$errors): void
+    {
+        $scopeId = CriterionScope::where('code', $scopeCode)->value('id');
+        $sections = $version->sections()
+            ->where('criterion_scope_id', $scopeId)
+            ->with('childCriteria')
+            ->get();
 
         if ($sections->isEmpty()) {
-            $errors[] = 'Add at least one section before publishing.';
+            $errors[] = "Add at least one {$label} section before publishing.";
+            return;
         }
 
         foreach ($sections as $section) {
@@ -394,20 +429,9 @@ class EvaluationFormBuilderService
         }
 
         $weightTotal = round((float) $sections->sum('weight'), 2);
-        if ($sections->isNotEmpty() && abs($weightTotal - 100) > 0.01) {
-            $errors[] = "Section weights must add up to 100% (currently {$weightTotal}%).";
+        if (abs($weightTotal - 100) > 0.01) {
+            $errors[] = "{$label} section weights must add up to 100% (currently {$weightTotal}%).";
         }
-
-        if ($version->applicablePresentationModes()->count() === 0) {
-            $errors[] = 'Select a presentation mode (Standard or Title Proposal).';
-        }
-
-        // Remarks are optional on the sheet (user-directed 2026-10-23): a form
-        // may print only some of them, or none. A Standard sheet's remark is
-        // still graded from its score and recorded; the sheet just has no box
-        // for an outcome the form leaves out.
-
-        return $errors;
     }
 
     public function publish(EvaluationFormVersion $version): EvaluationFormVersion

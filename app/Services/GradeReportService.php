@@ -9,12 +9,10 @@ use Illuminate\Support\Str;
 
 /**
  * Generated Grades report — first piece of Reports & Analytics. User-directed
- * formula: total = 30% individual grade average + 70% group grade. Only
- * meaningful for Standard-mode categories: weighted_total_score (the group
- * component) and evaluation_submission_student_scores (the individual
- * component) both stay null for Title Proposal forms — see
- * EvaluationSubmissionService::recomputeTotals()/saveStudentScore() doc
- * comments. Computed fresh on every request, nothing persisted — same
+ * Standard mode uses total = 30% individual grade average + 70% group grade.
+ * Tech Pitch reports its presenter and innovative-pitch grades separately;
+ * Title Proposal has per-title criteria and no single total. Computed fresh
+ * on every request, nothing persisted — same
  * "compute on demand" convention already used by CapacityAnalysisService.
  */
 class GradeReportService
@@ -50,22 +48,30 @@ class GradeReportService
     /**
      * The export columns the admin may leave out (user-directed 2026-10-14),
      * key => label, in print order. Name, Section and Track are always
-     * exported and are not listed here. Each payment type is its own
+     * exported and are not listed here. Tech Pitch instead fixes Registered
+     * Title and Presenter. Each payment type is its own
      * `pay_{id}` column, labelled with the type's name.
      */
-    public static function optionalExportColumns(Collection $paymentTypes): array
+    public static function optionalExportColumns(Collection $paymentTypes, bool $isTechPitch = false): array
     {
-        $columns = [
-            'group' => 'Group',
-            'individual_avg' => 'Individual Grade Avg.',
-            'group_grade' => 'Group Grade',
-            'total' => 'Total',
-            'remarks' => 'Remarks',
-            'attempt' => 'Attempt',
-        ];
+        $columns = $isTechPitch
+            ? [
+                'group_grade' => 'Pitch Grade',
+                'presenter_grade' => 'Presenter Grade',
+            ]
+            : [
+                'group' => 'Group',
+                'individual_avg' => 'Individual Grade Avg.',
+                'group_grade' => 'Group Grade',
+                'total' => 'Total',
+                'remarks' => 'Remarks',
+                'attempt' => 'Attempt',
+            ];
 
-        foreach ($paymentTypes as $type) {
-            $columns['pay_' . $type->id] = $type->name;
+        if (! $isTechPitch) {
+            foreach ($paymentTypes as $type) {
+                $columns['pay_' . $type->id] = $type->name;
+            }
         }
 
         return $columns;
@@ -136,7 +142,8 @@ class GradeReportService
     }
 
     /**
-     * One row per registered student whose group has actually presented.
+     * One row per registered student whose group has actually presented;
+     * Tech Pitch emits only the presenter's row.
      * Groups with no COMPLETED attempt are excluded entirely (user-directed
      * 2026-09-13) — this report is about results, so a group that hasn't
      * presented has nothing to report here. A completed group whose panel
@@ -163,6 +170,7 @@ class GradeReportService
 
         $category->loadMissing([
             'researchTracks',
+            'presentationMode',
             'categoryPaymentSetting',
             'categoryPaymentTypes',
             'researchGroups.students',
@@ -180,6 +188,7 @@ class GradeReportService
         ]);
 
         $paymentTypes = $this->paymentTypesFor($category);
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
         $rows = collect();
 
         foreach ($category->researchGroups as $group) {
@@ -231,6 +240,8 @@ class GradeReportService
             $groupGrade = $groupGrade->isNotEmpty() ? round($groupGrade->avg(), 2) : null;
 
             $studentScoresBySubmission = $submissions->flatMap->studentScores;
+            $presenterScores = $submissions->pluck('weighted_presenter_score')->filter(fn ($value) => $value !== null);
+            $presenterGrade = $presenterScores->isNotEmpty() ? round($presenterScores->avg(), 2) : null;
 
             // One entry per configured payment type — category_payment_type_id
             // => whether it's been verified/resolved for this group's graded
@@ -256,30 +267,36 @@ class GradeReportService
                 ];
             })->values()->all();
 
-            // A search matching the group code keeps every member of that group.
+            // Standard searches by person or group code. Tech Pitch is a
+            // title-based report, so its search deliberately targets only the
+            // registered project title.
             $groupCodeMatches = $search !== '' && str_contains(Str::lower((string) $group->group_reference), $search);
+            $titleMatches = $search !== '' && str_contains(Str::lower((string) $group->current_project_title), $search);
 
-            foreach ($group->students as $student) {
+            $reportStudents = $isTechPitch ? $group->students->where('is_leader', true) : $group->students;
+            foreach ($reportStudents as $student) {
                 if (! $this->matchesSection($student->section_name, $section)) {
                     continue;
                 }
 
-                if ($search !== '' && ! $groupCodeMatches && ! $this->matchesSearch($student, $search)) {
+                if ($search !== '' && ($isTechPitch
+                    ? ! $titleMatches
+                    : (! $groupCodeMatches && ! $this->matchesSearch($student, $search)))) {
                     continue;
                 }
 
-                $individualScores = $studentScoresBySubmission
+                $individualScores = $isTechPitch ? collect() : $studentScoresBySubmission
                     ->where('student_id', $student->id)
                     ->pluck('score')
                     ->filter(fn ($value) => $value !== null);
                 $individualAvg = $individualScores->isNotEmpty() ? round($individualScores->avg(), 2) : null;
 
-                $total = \App\Models\EvaluationSubmission::individualAndCriteriaFinalScore($individualAvg, $groupGrade);
+                $total = $isTechPitch ? null : \App\Models\EvaluationSubmission::standardFinalScore($individualAvg, $groupGrade);
 
                 $rows->push([
                     'student_id' => $student->id,
                     'name' => $student->full_name,
-                    'last_name' => (string) $student->last_name,
+                    'last_name' => $this->lastName((string) $student->full_name),
                     'section' => $student->section_name,
                     'presentation_date_id' => $presentationDate?->id,
                     'presentation_date' => $presentationDate?->presentation_date,
@@ -288,6 +305,7 @@ class GradeReportService
                     'track_name' => $trackName,
                     'group_reference' => $group->group_reference,
                     'project_title' => $group->current_project_title,
+                    'group_members' => $group->students->pluck('full_name')->values(),
                     'attempt_id' => $gradedAttempt->id,
                     'submission_count' => $submissions->count(),
                     // The attempt's official outcome (Group Grade through
@@ -299,12 +317,21 @@ class GradeReportService
                     'outcome_failed' => $gradedAttempt->finalOutcome?->is_successful === false,
                     'attempt_number' => $gradedAttempt->attempt_number,
                     'individual_avg' => $individualAvg,
+                    'presenter_grade' => $presenterGrade,
                     'group_grade' => $groupGrade,
                     'total' => $total,
+                    'is_tech_pitch' => $isTechPitch,
                     'payment' => $payment,
                     'payment_details' => $paymentDetails,
                 ]);
             }
+        }
+
+        if ($isTechPitch) {
+            return $rows->sortBy([
+                fn ($a, $b) => strnatcasecmp($a['project_title'] ?? '', $b['project_title'] ?? ''),
+                fn ($a, $b) => strnatcasecmp($a['name'], $b['name']),
+            ])->values();
         }
 
         // Multi-key sortBy() takes [key, direction] pairs or two-argument
@@ -351,11 +378,11 @@ class GradeReportService
 
     /**
      * The top $limit groups by Best Group score (user-directed 2026-10-14):
-     * Group Grade × 70% + the average of its members' Individual Grade Avg. ×
-     * 30%. Ranked (1, 2, 2, 4 …); whoever is tied with the last place is kept,
-     * so a tie is never cut in half — the list can run past $limit only by
-     * exactly those ties. A group needs a Group Grade and at least one member
-     * with an individual grade to rank.
+     * Standard uses Group Grade × 70% + the average of its members' Individual
+     * Grade Avg. × 30%; Tech Pitch ranks directly by Pitch Grade.
+     * Ranked (1, 2, 2, 4 …); whoever is tied with the last place is kept, so
+     * a tie is never cut in half. A group needs the grades required by its
+     * mode to rank.
      *
      * $filters takes 'track' (the group's track, as in generate()) and
      * 'section': a group is listed when any member is in that section, but its
@@ -384,14 +411,19 @@ class GradeReportService
                 return (object) [
                     'group_reference' => $first['group_reference'],
                     'project_title' => $first['project_title'],
+                    'presenter' => $first['name'],
                     'track_name' => $first['track_name'],
                     'sections' => $members->pluck('section')->filter()->unique()->sort(SORT_NATURAL)->values(),
-                    'members' => $members->pluck('name')->values(),
+                    'members' => $first['is_tech_pitch']
+                        ? $first['group_members']
+                        : $members->pluck('name')->values(),
                     'group_grade' => $first['group_grade'],
                     'members_individual_avg' => $membersAvg,
-                    'score' => ($first['group_grade'] !== null && $membersAvg !== null)
-                        ? round(($first['group_grade'] * 0.70) + ($membersAvg * 0.30), 2)
-                        : null,
+                    'score' => $first['is_tech_pitch']
+                        ? $first['group_grade']
+                        : (($first['group_grade'] !== null && $membersAvg !== null)
+                            ? round(($first['group_grade'] * 0.70) + ($membersAvg * 0.30), 2)
+                            : null),
                     'failed' => $first['outcome_failed'],
                     'attempt_id' => $first['attempt_id'],
                 ];
@@ -404,9 +436,9 @@ class GradeReportService
 
     /**
      * The top $limit students by Best Presenter score (user-directed
-     * 2026-10-14): Group Grade × 30% + their own Individual Grade Avg. (the
-     * average of their raw scores) × 70%. Ranked like topGroups(). $filters
-     * takes 'track' and 'section', both applied per student as in generate().
+     * 2026-10-14): Standard uses Group Grade × 30% + Individual Grade Avg.
+     * × 70%; Tech Pitch ranks directly by Presenter Grade. $filters takes
+     * 'track' and 'section', both applied per student as in generate().
      */
     public function topPresenters(PresentationCategory $category, int $limit = 5, array $filters = []): Collection
     {
@@ -414,7 +446,9 @@ class GradeReportService
             'track' => $filters['track'] ?? null,
             'section' => $filters['section'] ?? null,
         ])
-            ->reject(fn ($row) => $row['outcome_failed'] || $row['individual_avg'] === null || $row['group_grade'] === null)
+            ->reject(fn ($row) => $row['outcome_failed'] || ($row['is_tech_pitch']
+                ? $row['presenter_grade'] === null
+                : ($row['individual_avg'] === null || $row['group_grade'] === null)))
             ->map(fn ($row) => (object) [
                 'name' => $row['name'],
                 'section' => $row['section'],
@@ -422,9 +456,12 @@ class GradeReportService
                 'group_reference' => $row['group_reference'],
                 'project_title' => $row['project_title'],
                 'individual_avg' => $row['individual_avg'],
+                'presenter_grade' => $row['presenter_grade'],
                 'group_grade' => $row['group_grade'],
                 'total' => $row['total'],
-                'score' => round(($row['group_grade'] * 0.30) + ($row['individual_avg'] * 0.70), 2),
+                'score' => $row['is_tech_pitch']
+                    ? $row['presenter_grade']
+                    : round(($row['group_grade'] * 0.30) + ($row['individual_avg'] * 0.70), 2),
                 'attempt_id' => $row['attempt_id'],
             ])
             ->values();
@@ -469,10 +506,10 @@ class GradeReportService
             });
     }
 
-    /** Every word of the search must appear in the student's first, middle or last name. */
+    /** Every word of the search must appear in the student's registered full name. */
     private function matchesSearch($student, string $search): bool
     {
-        $haystack = Str::lower(implode(' ', array_filter([$student->first_name, $student->middle_name, $student->last_name])));
+        $haystack = Str::lower((string) $student->full_name);
 
         foreach (preg_split('/[\s,]+/', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $term) {
             if (! str_contains($haystack, $term)) {
@@ -481,6 +518,25 @@ class GradeReportService
         }
 
         return true;
+    }
+
+    private function lastName(string $fullName): string
+    {
+        $name = trim($fullName);
+        if ($name === '') {
+            return '';
+        }
+
+        if (str_contains($name, ',')) {
+            return trim(explode(',', $name, 2)[0]);
+        }
+
+        $parts = preg_split('/\s+/', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($parts) > 1 && in_array(rtrim(Str::lower(end($parts)), '.'), ['jr', 'sr', 'ii', 'iii', 'iv', 'v'], true)) {
+            array_pop($parts);
+        }
+
+        return (string) end($parts);
     }
 
     private function matchesSection(?string $studentSection, ?string $filter): bool

@@ -6,6 +6,7 @@
     $leader = $researchGroup->leader();
     $members = $researchGroup->students->where('is_leader', false);
     $isTitleProposal = $category->presentationMode->code === 'TITLE_PROPOSAL';
+    $isTechPitch = $category->presentationMode->code === 'TECH_PITCH';
     $details = fn ($student) => $student
         ? array_values(array_filter([$student->sex, $student->section_name, $student->research_track_name]))
         : [];
@@ -253,7 +254,7 @@
             <ul class="rc-people">
                 @if ($leader)
                     <li class="rc-person">
-                        <span class="rc-person-name">{{ $leader->full_name }} <span class="badge badge-brand-tint ms-1">Leader</span></span>
+                        <span class="rc-person-name">{{ $leader->full_name }} <span class="badge badge-brand-tint ms-1">{{ $isTechPitch ? 'Presenter' : 'Leader' }}</span></span>
                         <span class="rc-person-meta">{{ implode(' · ', $details($leader)) }}</span>
                     </li>
                 @endif

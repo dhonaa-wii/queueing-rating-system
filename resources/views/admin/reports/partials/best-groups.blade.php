@@ -32,7 +32,7 @@
         </div>
         <div class="rp-best-score">
             <span class="rp-best-score-value">{{ number_format($leader->score, 2) }}</span>
-            <span class="rp-best-score-label">Score</span>
+            <span class="rp-best-score-label">{{ $isTechPitch ? 'Pitch Grade' : 'Score' }}</span>
         </div>
     </div>
 @else

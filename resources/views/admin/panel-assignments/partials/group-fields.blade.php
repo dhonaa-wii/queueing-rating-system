@@ -15,7 +15,7 @@
 @endphp
 
 <div class="mb-3">
-    <h3 class="h6 mb-2">Group Leader</h3>
+    <h3 class="h6 mb-2">{{ $category->presentationMode?->code === 'TECH_PITCH' ? 'Presenter' : 'Group Leader' }}</h3>
     @include('partials.person-fields', [
         'nameFor' => fn ($field) => 'leader_'.$field,
         'idBase' => $idPrefix.'_leader',

@@ -163,6 +163,12 @@ class EvaluationSubmissionService
             return $this->failure($blocked);
         }
 
+        $submission->loadMissing('evaluationFormVersion');
+
+        if ($submission->evaluationFormVersion->isTechPitch()) {
+            return $this->failure('Tech Pitch evaluations do not use individual raw scores.');
+        }
+
         if ($score !== null && ($score < 0 || $score > 100)) {
             return $this->failure('Individual raw score must be between 0 and 100.');
         }
@@ -255,6 +261,11 @@ class EvaluationSubmissionService
      */
     public function submitBlockReason(EvaluationSubmission $submission): ?string
     {
+        $submission->loadMissing('evaluationFormVersion.evaluationCriteria.criterionScope', 'evaluationFormVersion.evaluationCriteria.childCriteria.criterionScope');
+        if ($submission->evaluationFormVersion->isTechPitch() && ! $this->hasCompleteTechPitchRubrics($submission->evaluationFormVersion)) {
+            return 'Both Presenter and Innovative Pitch rubrics need at least one rated criterion.';
+        }
+
         $missing = $this->countMissingScores($submission);
 
         if ($missing > 0) {
@@ -282,7 +293,8 @@ class EvaluationSubmissionService
     {
         $submission->loadMissing('studentScores', 'evaluationFormVersion.applicablePresentationModes', 'presentationAttempt.researchGroup.students');
 
-        if ($submission->evaluationFormVersion->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL') {
+        if ($submission->evaluationFormVersion->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL'
+            || $submission->evaluationFormVersion->isTechPitch()) {
             return 0;
         }
 
@@ -323,13 +335,24 @@ class EvaluationSubmissionService
      */
     public function countMissingScores(EvaluationSubmission $submission): int
     {
-        $submission->loadMissing('evaluationScores', 'evaluationFormVersion.applicablePresentationModes', 'presentationAttempt.researchGroup.proposedTitles');
+        $submission->loadMissing(
+            'evaluationScores',
+            'evaluationFormVersion.applicablePresentationModes',
+            'evaluationFormVersion.evaluationCriteria.criterionScope',
+            'presentationAttempt.researchGroup.proposedTitles'
+        );
 
         $leafCriterionIds = $submission->evaluationFormVersion->evaluationCriteria
             ->whereNotNull('parent_criterion_id')
             ->pluck('id');
 
         $isTitleProposal = $submission->evaluationFormVersion->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL';
+        if ($submission->evaluationFormVersion->isTechPitch()) {
+            $leafCriterionIds = $submission->evaluationFormVersion->evaluationCriteria
+                ->whereNotNull('parent_criterion_id')
+                ->filter(fn ($criterion) => in_array($criterion->criterionScope?->code, ['GROUP', 'PRESENTER'], true))
+                ->pluck('id');
+        }
 
         $titleIds = $isTitleProposal
             ? $submission->presentationAttempt->researchGroup->proposedTitles->pluck('id')
@@ -445,7 +468,8 @@ class EvaluationSubmissionService
     {
         $submission->loadMissing(
             'submissionStatus',
-            'evaluationFormVersion.evaluationCriteria',
+            'evaluationFormVersion.evaluationCriteria.criterionScope',
+            'evaluationFormVersion.evaluationCriteria.childCriteria.criterionScope',
             'evaluationFormVersion.presentationOutcomes',
             'evaluationFormVersion.applicablePresentationModes',
             'presentationAttempt.researchGroup.students',
@@ -461,8 +485,17 @@ class EvaluationSubmissionService
         $attempt = $submission->presentationAttempt;
         $group = $attempt->researchGroup;
         $isTitleProposal = $version->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL';
+        $isTechPitch = $version->isTechPitch();
 
-        $leafIds = $version->evaluationCriteria->whereNotNull('parent_criterion_id')->pluck('id');
+        if ($isTechPitch && ! $this->hasCompleteTechPitchRubrics($version)) {
+            return $this->failure('Both Presenter and Innovative Pitch rubrics need at least one rated criterion.');
+        }
+
+        $leafCriteria = $version->evaluationCriteria->whereNotNull('parent_criterion_id');
+        if ($isTechPitch) {
+            $leafCriteria = $leafCriteria->filter(fn ($criterion) => in_array($criterion->criterionScope?->code, ['GROUP', 'PRESENTER'], true));
+        }
+        $leafIds = $leafCriteria->pluck('id');
         $titleIds = $isTitleProposal ? $group->proposedTitles->pluck('id') : collect([null]);
 
         $rows = [];
@@ -497,7 +530,7 @@ class EvaluationSubmissionService
 
         $individual = [];
 
-        if (! $isTitleProposal) {
+        if (! $isTitleProposal && ! $isTechPitch) {
             foreach ($group->students as $student) {
                 $value = $studentScores[$student->id] ?? null;
 
@@ -618,29 +651,27 @@ class EvaluationSubmissionService
     }
 
     /**
-     * Standard mode only — a single submission can't hold "the" total for a
-     * Title Proposal form covering several titles, so weighted/raw totals
-     * stay null there; per-title subtotals are computed for display only in
-     * the view layer, never persisted. scoring_methods currently seeds
-     * exactly one placeholder row (WEIGHTED_AVERAGE, "pending department
-     * confirmation" per its own seeder) so this formula is intentionally
-     * isolated here for easy replacement later.
+     * Standard and Tech Pitch submissions persist their group-rubric score.
+     * Tech Pitch also persists a separate presenter-rubric score; neither is
+     * blended with the other. Title Proposal remains per-title and has no
+     * single persisted total.
      */
     private function recomputeTotals(EvaluationSubmission $submission): array
     {
-        $submission->loadMissing('evaluationScores', 'evaluationFormVersion.applicablePresentationModes', 'evaluationFormVersion.sections.childCriteria');
+        $submission->loadMissing('evaluationScores', 'evaluationFormVersion.applicablePresentationModes', 'evaluationFormVersion.sections.criterionScope', 'evaluationFormVersion.sections.childCriteria');
         $version = $submission->evaluationFormVersion;
         $isTitleProposal = $version->applicablePresentationModes->first()?->code === 'TITLE_PROPOSAL';
 
         if ($isTitleProposal) {
-            $submission->update(['raw_total_score' => null, 'weighted_total_score' => null]);
+            $submission->update(['raw_total_score' => null, 'weighted_total_score' => null, 'weighted_presenter_score' => null]);
 
-            return ['raw' => null, 'weighted' => null];
+            return ['raw' => null, 'weighted' => null, 'presenter' => null];
         }
 
         $scoresByCriterion = $submission->evaluationScores->keyBy('evaluation_criterion_id');
         $rawTotal = 0.0;
         $weightedTotal = 0.0;
+        $weightedPresenter = 0.0;
 
         foreach ($version->sections as $section) {
             $itemScores = $section->childCriteria
@@ -651,18 +682,45 @@ class EvaluationSubmissionService
                 continue;
             }
 
-            $rawTotal += $itemScores->sum();
+            $scopeCode = $section->criterionScope?->code;
+            if (! $version->isTechPitch() || $scopeCode === 'GROUP') {
+                $rawTotal += $itemScores->sum();
+            }
             $sectionAverage = $itemScores->avg();
             $sectionPercent = $version->scale_max > 0 ? ($sectionAverage / $version->scale_max) * 100 : 0;
-            $weightedTotal += $sectionPercent * ((float) ($section->weight ?? 0) / 100);
+            if ($version->isTechPitch() && $scopeCode === 'PRESENTER') {
+                $weightedPresenter += $sectionPercent * ((float) ($section->weight ?? 0) / 100);
+            } else {
+                $weightedTotal += $sectionPercent * ((float) ($section->weight ?? 0) / 100);
+            }
         }
 
+        $weighted = round($weightedTotal, 2);
+        $presenter = $version->isTechPitch() ? round($weightedPresenter, 2) : null;
         $submission->update([
             'raw_total_score' => round($rawTotal, 2),
-            'weighted_total_score' => round($weightedTotal, 2),
+            'weighted_total_score' => $weighted,
+            'weighted_presenter_score' => $presenter,
         ]);
 
-        return ['raw' => round($rawTotal, 2), 'weighted' => round($weightedTotal, 2)];
+        return ['raw' => round($rawTotal, 2), 'weighted' => $weighted, 'presenter' => $presenter];
+    }
+
+    private function hasCompleteTechPitchRubrics(EvaluationFormVersion $version): bool
+    {
+        $sections = $version->evaluationCriteria->whereNull('parent_criterion_id');
+
+        foreach (['GROUP', 'PRESENTER'] as $scopeCode) {
+            $hasRatedCriterion = $sections
+                ->filter(fn ($section) => $section->criterionScope?->code === $scopeCode)
+                ->contains(fn ($section) => $section->childCriteria->isNotEmpty());
+
+            if (! $hasRatedCriterion) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function blockedByStatus(EvaluationSubmission $submission): ?string

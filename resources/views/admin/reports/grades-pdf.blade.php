@@ -93,31 +93,42 @@
         @if ($filterLabel)<div class="filters">{{ $filterLabel }}</div>@endif
     </div>
 
-    <div class="count">{{ $rows->count() }} {{ \Illuminate\Support\Str::plural('student', $rows->count()) }}</div>
+    <div class="count">{{ $rows->count() }} {{ \Illuminate\Support\Str::plural($isTechPitch ? 'group' : 'student', $rows->count()) }}</div>
 
     <table class="grades">
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Section</th>
-                <th>Track</th>
+                @if ($isTechPitch)
+                    <th>Registered Title</th>
+                    <th>Presenter</th>
+                @else
+                    <th>Name</th>
+                    <th>Section</th>
+                    <th>Track</th>
+                @endif
                 @foreach ($columns as $key)
-                    <th class="{{ in_array($key, ['individual_avg', 'group_grade', 'total'], true) ? 'num' : (in_array($key, ['group', 'remarks'], true) ? '' : 'center') }}">{{ $columnLabels[$key] }}</th>
+                    <th class="{{ in_array($key, ['individual_avg', 'presenter_grade', 'group_grade', 'total'], true) ? 'num' : (in_array($key, ['group', 'remarks'], true) ? '' : 'center') }}">{{ $columnLabels[$key] }}</th>
                 @endforeach
             </tr>
         </thead>
         <tbody>
             @forelse ($rows as $row)
                 <tr>
-                    <td>{{ $row['name'] }}</td>
-                    <td>{{ $row['section'] ?? '—' }}</td>
-                    <td>{{ $row['track_name'] ?? '—' }}</td>
+                    @if ($isTechPitch)
+                        <td>{{ $row['project_title'] ?? '—' }}</td>
+                        <td>{{ $row['name'] }}</td>
+                    @else
+                        <td>{{ $row['name'] }}</td>
+                        <td>{{ $row['section'] ?? '—' }}</td>
+                        <td>{{ $row['track_name'] ?? '—' }}</td>
+                    @endif
                     @foreach ($columns as $key)
                         @switch($key)
                             @case('group')
                                 <td>{{ $row['group_reference'] }}</td>
                                 @break
                             @case('individual_avg')
+                            @case('presenter_grade')
                             @case('group_grade')
                             @case('total')
                                 <td class="num">{{ $row[$key] !== null ? number_format($row[$key], 2) : '—' }}</td>

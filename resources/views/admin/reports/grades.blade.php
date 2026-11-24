@@ -6,11 +6,10 @@
 @php
     use App\Services\GradeReportService;
 
-    $activeFilters = $filters['search'] !== ''
-        || $filters['section'] !== null
-        || $filters['date'] !== null
-        || $filters['track'] !== null
-        || $filters['sort'] !== GradeReportService::SORT_NAME;
+    $activeFilters = $filters['search'] !== '' || $filters['date'] !== null
+        || (! $isTechPitch && ($filters['section'] !== null
+            || $filters['track'] !== null
+            || $filters['sort'] !== GradeReportService::SORT_NAME));
 @endphp
 
 @section('content')
@@ -53,10 +52,10 @@
                     <form method="GET" action="{{ route('admin.reports.grades', $category) }}" class="rp-card-body">
                         <div class="rp-top-row">
                             <div class="rp-filter-search">
-                                <label for="filter-name" class="rp-field-label">Name or Group Code</label>
+                                <label for="filter-name" class="rp-field-label">{{ $isTechPitch ? 'Registered Title' : 'Name or Group Code' }}</label>
                                 <div class="input-group input-group-sm">
                                     <input type="search" class="form-control" id="filter-name" name="q"
-                                           value="{{ $filters['search'] }}" placeholder="e.g. Dela Cruz or SLD-2026-0002" autocomplete="off">
+                                           value="{{ $filters['search'] }}" placeholder="{{ $isTechPitch ? 'Search registered title' : 'e.g. Dela Cruz or SLD-2026-0002' }}" autocomplete="off">
                                     <button type="submit" class="btn btn-brand"><x-icon name="search" /> Search</button>
                                 </div>
                             </div>
@@ -90,6 +89,21 @@
                             </div>
                         </div>
 
+                        @if ($isTechPitch)
+                        <div class="rp-filter-grid">
+                            <div>
+                                <label for="filter-date" class="rp-field-label">Date</label>
+                                <select name="date" id="filter-date" class="form-select form-select-sm" data-filter-auto>
+                                    <option value="">All dates</option>
+                                    @foreach ($dates as $presentationDate)
+                                        <option value="{{ $presentationDate->id }}" @selected((int) $filters['date'] === $presentationDate->id)>
+                                            {{ $presentationDate->presentation_date->format('M j, Y') }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        @else
                         <div class="rp-filter-grid">
                             <div>
                                 <label for="filter-section" class="rp-field-label">Section</label>
@@ -136,6 +150,7 @@
                                 </select>
                             </div>
                         </div>
+                        @endif
 
                         <noscript><button type="submit" class="btn btn-sm btn-brand mt-2"><x-icon name="filter" /> Apply</button></noscript>
                     </form>
@@ -165,21 +180,23 @@
         @else
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
             <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="rp-count">{{ $rows->count() }} {{ Str::plural('student', $rows->count()) }}</span>
+                <span class="rp-count">{{ $rows->count() }} {{ Str::plural($isTechPitch ? 'group' : 'student', $rows->count()) }}</span>
                 @if ($filterSummary !== '')
                     <span class="rp-filter-summary">{{ $filterSummary }}</span>
                 @endif
             </div>
 
             @php
-                $exportQuery = array_filter([
-                    $category,
-                    'q' => $filters['search'] ?: null,
-                    'section' => $filters['section'],
-                    'date' => $filters['date'],
-                    'track' => $filters['track'],
-                    'sort' => $filters['sort'],
-                ]);
+                $exportQuery = $isTechPitch
+                    ? array_filter([$category, 'q' => $filters['search'] ?: null, 'date' => $filters['date']])
+                    : array_filter([
+                        $category,
+                        'q' => $filters['search'] ?: null,
+                        'section' => $filters['section'],
+                        'date' => $filters['date'],
+                        'track' => $filters['track'],
+                        'sort' => $filters['sort'],
+                    ]);
             @endphp
             <div class="d-flex align-items-center gap-2">
                 <button type="button" class="btn btn-sm btn-outline-brand"
@@ -216,7 +233,7 @@
 
                         <div class="rp-export-label">Always included</div>
                         <div class="rp-export-fixed">
-                            @foreach (['Name', 'Section', 'Track'] as $fixed)
+                            @foreach ($isTechPitch ? ['Registered Title', 'Presenter'] : ['Name', 'Section', 'Track'] as $fixed)
                                 <span class="rp-export-chip"><x-icon name="lock" /> {{ $fixed }}</span>
                             @endforeach
                         </div>
@@ -226,7 +243,7 @@
                             <button type="button" class="rp-export-toggle" data-export-toggle>Clear all</button>
                         </div>
                         <div class="rp-export-options">
-                            @foreach (\App\Services\GradeReportService::optionalExportColumns($paymentTypes) as $key => $label)
+                            @foreach (\App\Services\GradeReportService::optionalExportColumns($paymentTypes, $isTechPitch) as $key => $label)
                                 <label class="rp-export-option">
                                     <input type="checkbox" class="form-check-input" name="cols[]" value="{{ $key }}" checked data-export-col>
                                     <span>{{ $label }}</span>
@@ -247,13 +264,22 @@
                 <table class="table table-sm align-middle mb-0 rp-grades-table">
                     <thead>
                         <tr>
-                            <th>Name</th>
-                            <th>Section</th>
-                            <th>Individual Grade Avg.</th>
-                            <th>Group Grade</th>
-                            <th>Total</th>
-                            <th>Remarks</th>
-                            @if ($paymentTypes->isNotEmpty())
+                            @if ($isTechPitch)
+                                <th>Registered Title</th>
+                                <th>Presenter</th>
+                                <th>Pitch Grade</th>
+                                <th>Presenter Grade</th>
+                            @else
+                                <th>Name</th>
+                                <th>Section</th>
+                                <th>Individual Grade Avg.</th>
+                                <th>Group Grade</th>
+                                <th>Total</th>
+                            @endif
+                            @unless ($isTechPitch)
+                                <th>Remarks</th>
+                            @endunless
+                            @if (! $isTechPitch && $paymentTypes->isNotEmpty())
                                 <th>Payment/s</th>
                             @endif
                             <th class="text-end">Evaluation</th>
@@ -262,22 +288,29 @@
                     <tbody>
                         @forelse ($rows as $row)
                             <tr>
-                                <td>{{ $row['name'] }}</td>
-                                <td>{{ $row['section'] ?? '—' }}</td>
-                                <td>{{ $row['individual_avg'] !== null ? number_format($row['individual_avg'], 2) : '—' }}</td>
-                                <td>{{ $row['group_grade'] !== null ? number_format($row['group_grade'], 2) : '—' }}</td>
-                                <td>{{ $row['total'] !== null ? number_format($row['total'], 2) : '—' }}</td>
-                                <td>
-                                    @if ($row['outcome'])
-                                        <span class="badge {{ $row['outcome_failed'] ? 'badge-danger-tint' : 'badge-success-tint' }}">{{ $row['outcome'] }}</span>
-                                        @if ($row['attempt_number'] > 1)
-                                            <span class="text-brand-muted small ms-1">Attempt {{ $row['attempt_number'] }}</span>
+                                @if ($isTechPitch)
+                                    <td>{{ $row['project_title'] ?? '—' }}</td>
+                                    <td>{{ $row['name'] }}</td>
+                                    <td>{{ $row['group_grade'] !== null ? number_format($row['group_grade'], 2) : '—' }}</td>
+                                    <td>{{ $row['presenter_grade'] !== null ? number_format($row['presenter_grade'], 2) : '—' }}</td>
+                                @else
+                                    <td>{{ $row['name'] }}</td>
+                                    <td>{{ $row['section'] ?? '—' }}</td>
+                                    <td>{{ $row['individual_avg'] !== null ? number_format($row['individual_avg'], 2) : '—' }}</td>
+                                    <td>{{ $row['group_grade'] !== null ? number_format($row['group_grade'], 2) : '—' }}</td>
+                                    <td>{{ $row['total'] !== null ? number_format($row['total'], 2) : '—' }}</td>
+                                    <td>
+                                        @if ($row['outcome'])
+                                            <span class="badge {{ $row['outcome_failed'] ? 'badge-danger-tint' : 'badge-success-tint' }}">{{ $row['outcome'] }}</span>
+                                            @if ($row['attempt_number'] > 1)
+                                                <span class="text-brand-muted small ms-1">Attempt {{ $row['attempt_number'] }}</span>
+                                            @endif
+                                        @else
+                                            <span class="text-brand-muted">—</span>
                                         @endif
-                                    @else
-                                        <span class="text-brand-muted">—</span>
-                                    @endif
-                                </td>
-                                @if ($paymentTypes->isNotEmpty())
+                                    </td>
+                                @endif
+                                @if (! $isTechPitch && $paymentTypes->isNotEmpty())
                                     @php
                                         $paidCount = collect($row['payment_details'])->where('paid', true)->count();
                                         $typeCount = count($row['payment_details']);

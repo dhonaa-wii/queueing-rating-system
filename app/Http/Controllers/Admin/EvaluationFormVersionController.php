@@ -30,7 +30,7 @@ class EvaluationFormVersionController extends Controller
             return redirect()->route('admin.evaluation-library.show', $evaluationForm)->with('error', $message);
         }
 
-        $message = "Version {$version->version_number} published and is now active.";
+        $message = "Form published and is now active.";
 
         if ($request->wantsJson()) {
             return response()->json(['message' => $message]);
@@ -42,19 +42,15 @@ class EvaluationFormVersionController extends Controller
     public function syncModes(Request $request, EvaluationForm $evaluationForm, EvaluationFormVersion $version)
     {
         try {
-            if ($request->input('mode_id') === EvaluationFormVersion::SHEET_TECH_PITCH) {
-                $this->builder->setTechPitchMode($version);
-            } else {
-                $validated = $request->validate([
-                    'mode_id' => [
-                        'required',
-                        'integer',
-                        Rule::exists('presentation_modes', 'id')
-                            ->where(fn ($query) => $query->whereIn('code', ['STANDARD', 'TITLE_PROPOSAL'])),
-                    ],
-                ]);
-                $this->builder->syncApplicableModes($version, [$validated['mode_id']]);
-            }
+            $validated = $request->validate([
+                'mode_id' => [
+                    'required',
+                    'integer',
+                    Rule::exists('presentation_modes', 'id')
+                        ->where(fn ($query) => $query->whereIn('code', ['STANDARD', 'TITLE_PROPOSAL', 'TECH_PITCH'])),
+                ],
+            ]);
+            $this->builder->setPresentationMode($version, (int) $validated['mode_id']);
         } catch (ValidationException $e) {
             $message = collect($e->errors())->flatten()->implode(' ') ?: 'Unable to update the presentation mode.';
 

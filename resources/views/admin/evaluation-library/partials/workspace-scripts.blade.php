@@ -145,6 +145,7 @@
                     selectedRow = {
                         type: row.dataset.rowType,
                         id: parseInt(row.dataset.rowId, 10),
+                        scope: row.dataset.scopeCode,
                         sectionId: row.dataset.rowType === 'section'
                             ? parseInt(row.dataset.rowId, 10)
                             : parseInt(row.dataset.sectionId, 10),
@@ -181,16 +182,19 @@
 
                         if (kind === 'section') {
                             url = button.dataset.createUrl;
-                            var refSectionId = selectedRow ? selectedRow.sectionId : null;
+                            body.append('scope', button.dataset.scopeCode);
+                            var refSectionId = selectedRow && selectedRow.scope === button.dataset.scopeCode ? selectedRow.sectionId : null;
                             if (refSectionId) body.append('reference_id', refSectionId);
                         } else {
-                            var sectionId = selectedRow ? selectedRow.sectionId : parseInt(button.dataset.fallbackSectionId, 10);
+                            var sectionId = selectedRow && selectedRow.scope === button.dataset.scopeCode
+                                ? selectedRow.sectionId
+                                : parseInt(button.dataset.fallbackSectionId, 10);
                             if (!sectionId) {
                                 showToast('Add a section first.', true);
                                 return;
                             }
                             url = button.dataset.createUrlTemplate.replace('REPLACE_SECTION_ID', sectionId);
-                            if (selectedRow && selectedRow.type === 'item') {
+                            if (selectedRow && selectedRow.scope === button.dataset.scopeCode && selectedRow.type === 'item') {
                                 body.append('reference_id', selectedRow.id);
                             }
                         }
@@ -217,26 +221,27 @@
                 // the tools panel's badge honest about what is on screen; the
                 // save still happens on blur, and a refresh re-renders the
                 // badge from the server.
-                var weightTotalBadge = root.querySelector('[data-weight-total]');
                 var weightInputs = root.querySelectorAll('.eval-weight-input');
 
-                function recomputeWeightTotal() {
-                    var total = 0;
-                    weightInputs.forEach(function (input) {
-                        var value = parseFloat(input.value);
-                        if (!isNaN(value)) total += value;
+                function recomputeWeightTotals() {
+                    root.querySelectorAll('[data-weight-total]').forEach(function (badge) {
+                        var total = 0;
+                        weightInputs.forEach(function (input) {
+                            if (input.dataset.weightScope !== badge.dataset.weightTotal) return;
+                            var value = parseFloat(input.value);
+                            if (!isNaN(value)) total += value;
+                        });
+                        total = Math.round(total * 100) / 100;
+                        badge.textContent = total + '%';
+                        var balanced = Math.abs(total - 100) < 0.01;
+                        badge.classList.toggle('badge-success-tint', balanced);
+                        badge.classList.toggle('badge-danger-tint', !balanced);
                     });
-                    total = Math.round(total * 100) / 100;
-
-                    weightTotalBadge.textContent = total + '%';
-                    var balanced = Math.abs(total - 100) < 0.01;
-                    weightTotalBadge.classList.toggle('badge-success-tint', balanced);
-                    weightTotalBadge.classList.toggle('badge-danger-tint', !balanced);
                 }
 
-                if (weightTotalBadge) {
+                if (weightInputs.length) {
                     weightInputs.forEach(function (input) {
-                        input.addEventListener('input', recomputeWeightTotal);
+                        input.addEventListener('input', recomputeWeightTotals);
                     });
                 }
 

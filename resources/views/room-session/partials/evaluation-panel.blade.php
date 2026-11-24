@@ -41,8 +41,7 @@
         ? 'Chair'
         : ($panelOwnSeat && isset($panelMemberNumbers[$panelOwnSeat->id]) ? 'Member ' . $panelMemberNumbers[$panelOwnSeat->id] : 'Member');
 
-    // Same rule submit() enforces (ratings, every individual grade, and a
-    // remark in Title Proposal), so the button is disabled before the server block.
+    // Same rule submit() enforces, so the button is disabled before the server block.
     $submitBlock = $readOnly ? null : app(\App\Services\EvaluationSubmissionService::class)->submitBlockReason($evaluationSubmission);
 @endphp
 
@@ -80,17 +79,25 @@
                 <tr>
                     <th>Researchers</th>
                     @unless ($isTitleProposal)
-                        <th>{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
+                        <th>{{ $isTechPitch ? 'Presenter Grade' : 'Individual (Raw Score)' }}</th>
                     @endunless
-                    <th>{{ $isTechPitch ? 'final score' : 'Remarks' }}</th>
+                    @unless ($isTechPitch)
+                        <th>Remarks</th>
+                    @endunless
                 </tr>
             </thead>
             <tbody>
                 @forelse ($students as $student)
                     @php $studentScore = $studentScoreLookup->get($student->id)?->score; @endphp
                     <tr>
-                        <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ' (Leader)' : '' }}</td>
-                        @unless ($isTitleProposal)
+                        <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ($isTechPitch ? ' (Presenter)' : ' (Leader)') : '' }}</td>
+                        @if ($isTechPitch)
+                            <td class="eval-info-value">
+                                @if ($student->is_leader)
+                                    <span data-eval-presenter-score>{{ $evaluationSubmission->weighted_presenter_score !== null ? number_format($evaluationSubmission->weighted_presenter_score, 2) : '___' }}</span> / 100
+                                @endif
+                            </td>
+                        @elseif (! $isTitleProposal)
                             <td class="eval-info-value">
                                 @if ($readOnly)
                                     {{ $studentScore !== null ? rtrim(rtrim(number_format($studentScore, 2), '0'), '.') : '—' }}
@@ -99,19 +106,6 @@
                                            data-student-id="{{ $student->id }}" min="0" max="100" step="0.01"
                                            value="{{ $studentScore !== null ? rtrim(rtrim(number_format($studentScore, 2), '0'), '.') : '' }}">
                                 @endif
-                            </td>
-                        @endunless
-                        @if ($isTechPitch)
-                            @php
-                                $finalScore = \App\Models\EvaluationSubmission::individualAndCriteriaFinalScore(
-                                    $studentScore !== null ? (float) $studentScore : null,
-                                    $evaluationSubmission->weighted_total_score !== null ? (float) $evaluationSubmission->weighted_total_score : null,
-                                );
-                            @endphp
-                            <td class="eval-info-value">
-                                <span data-tech-pitch-final-score data-raw-score="{{ $studentScore ?? '' }}">
-                                    {{ $finalScore !== null ? number_format($finalScore, 2) : '___' }}
-                                </span> / 100
                             </td>
                         @elseif ($loop->first)
                             <td class="eval-remarks-cell" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
@@ -134,7 +128,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $isTitleProposal ? 2 : 3 }}" class="text-brand-muted">No researchers registered.</td></tr>
+                    <tr><td colspan="{{ $isTechPitch || $isTitleProposal ? 2 : 3 }}" class="text-brand-muted">No researchers registered.</td></tr>
                 @endforelse
                 @include('admin.evaluation-library.partials.paper-adviser-row', [
                     'adviserName' => $adviserName,
@@ -172,18 +166,48 @@
                 <strong>Approved Title:</strong> <span class="text-brand-muted">___</span>
             </div>
         @else
-            @include('room-session.partials.evaluation-criteria-table', [
-                'version' => $version,
-                'sections' => $sections,
-                'scoreLookup' => $scoreLookup,
-                'proposedTitleId' => null,
-                'readOnly' => $readOnly,
-            ])
-
-            <div class="eval-paper-footer-box">
-                <strong>{{ $isTechPitch ? 'Criteria Score (70%)' : 'Total Score' }}:</strong>
-                <span data-eval-total-score data-eval-criteria-score="{{ $evaluationSubmission->weighted_total_score ?? '' }}">{{ $evaluationSubmission->weighted_total_score !== null ? rtrim(rtrim(number_format($evaluationSubmission->weighted_total_score, 2), '0'), '.') : '___' }}</span> / 100
-            </div>
+            @if ($isTechPitch)
+                @php
+                    $presenterSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'PRESENTER')->values();
+                    $pitchSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'GROUP')->values();
+                @endphp
+                @include('room-session.partials.evaluation-criteria-table', [
+                    'version' => $version,
+                    'sections' => $presenterSections,
+                    'scoreLookup' => $scoreLookup,
+                    'proposedTitleId' => null,
+                    'readOnly' => $readOnly,
+                    'scopeLabel' => 'Presenter Rating',
+                ])
+                @include('room-session.partials.evaluation-criteria-table', [
+                    'version' => $version,
+                    'sections' => $pitchSections,
+                    'scoreLookup' => $scoreLookup,
+                    'proposedTitleId' => null,
+                    'readOnly' => $readOnly,
+                    'scopeLabel' => 'Innovative Pitch Rating',
+                ])
+                <div class="eval-paper-footer-box">
+                    <strong>Presenter Grade:</strong>
+                    <span data-eval-presenter-total data-eval-presenter-score="{{ $evaluationSubmission->weighted_presenter_score ?? '' }}">{{ $evaluationSubmission->weighted_presenter_score !== null ? number_format($evaluationSubmission->weighted_presenter_score, 2) : '___' }}</span> / 100
+                </div>
+                <div class="eval-paper-footer-box">
+                    <strong>Innovative Pitch Grade:</strong>
+                    <span data-eval-total-score data-eval-criteria-score="{{ $evaluationSubmission->weighted_total_score ?? '' }}">{{ $evaluationSubmission->weighted_total_score !== null ? number_format($evaluationSubmission->weighted_total_score, 2) : '___' }}</span> / 100
+                </div>
+            @else
+                @include('room-session.partials.evaluation-criteria-table', [
+                    'version' => $version,
+                    'sections' => $sections,
+                    'scoreLookup' => $scoreLookup,
+                    'proposedTitleId' => null,
+                    'readOnly' => $readOnly,
+                ])
+                <div class="eval-paper-footer-box">
+                    <strong>Total Score:</strong>
+                    <span data-eval-total-score>{{ $evaluationSubmission->weighted_total_score !== null ? rtrim(rtrim(number_format($evaluationSubmission->weighted_total_score, 2), '0'), '.') : '___' }}</span> / 100
+                </div>
+            @endif
         @endif
 
         <div class="eval-paper-footer-box">

@@ -1,11 +1,12 @@
 {{--
     Dompdf counterpart of room-session/partials/evaluation-criteria-table
-    (read-only). Expects $version, $sections, $scoreLookup, $proposedTitleId.
+    (read-only).     Expects $version, $sections, $scoreLookup, $proposedTitleId, and
+    optional $scopeLabel.
 --}}
 <table class="criteria">
     <thead>
         <tr>
-            <th>Performance Indicators @unless ($version->isTechPitch())(Group Rating)@endunless</th>
+            <th>Performance Indicators ({{ $scopeLabel ?? 'Group Rating' }})</th>
             <th class="rating">Rating ({{ $version->scale_min }}&ndash;{{ $version->scale_max }})</th>
         </tr>
     </thead>

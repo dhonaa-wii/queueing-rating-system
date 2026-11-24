@@ -51,6 +51,7 @@ class EvaluationCriterionController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:200'],
             'weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'scope' => ['nullable', 'in:GROUP,PRESENTER'],
             'position' => ['nullable', 'in:before,after'],
             'reference_id' => ['nullable', 'integer', 'exists:evaluation_criteria,id'],
         ]);

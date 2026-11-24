@@ -12,6 +12,7 @@ class PresentationModeSeeder extends Seeder
         $modes = [
             ['code' => 'STANDARD', 'name' => 'Standard'],
             ['code' => 'TITLE_PROPOSAL', 'name' => 'Title Proposal'],
+            ['code' => 'TECH_PITCH', 'name' => 'Tech Pitch'],
         ];
 
         foreach ($modes as $mode) {

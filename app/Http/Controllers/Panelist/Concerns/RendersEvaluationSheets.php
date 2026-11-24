@@ -75,7 +75,8 @@ trait RendersEvaluationSheets
             'evaluationSubmissions.evaluationFormVersion.scaleLabels',
             'evaluationSubmissions.evaluationFormVersion.presentationOutcomes',
             'evaluationSubmissions.evaluationFormVersion.applicablePresentationModes',
-            'evaluationSubmissions.evaluationFormVersion.evaluationCriteria.childCriteria',
+            'evaluationSubmissions.evaluationFormVersion.evaluationCriteria.criterionScope',
+            'evaluationSubmissions.evaluationFormVersion.evaluationCriteria.childCriteria.criterionScope',
             'attemptPanelAssignments.assignmentStatus',
         ]);
     }

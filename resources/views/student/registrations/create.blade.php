@@ -5,6 +5,8 @@
 @php
     $regStatus = $category->registrationWindowStatus();
     $isOpen = $regStatus === 'Open';
+    $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+    $primaryRoleLabel = $isTechPitch ? 'Presenter' : 'Leader';
     $personFields = ['last_name', 'first_name', 'middle_name', 'sex', 'section', 'research_track_name'];
     $trackOptions = $category->activeTrackNames();
 @endphp
@@ -59,7 +61,7 @@
         </div>
 
         <section class="reg-section">
-            <h3 class="reg-section-title">Group Leader</h3>
+            <h3 class="reg-section-title">{{ $isTechPitch ? 'Presenter' : 'Group Leader' }}</h3>
             @include('partials.person-fields', [
                 'nameFor' => fn ($field) => 'leader_'.$field,
                 'idBase' => 'leader',
@@ -76,7 +78,7 @@
             <section class="reg-section">
                 <h3 class="reg-section-title">Group Members</h3>
                 <p class="text-brand-muted small mb-2">
-                    Up to {{ $memberSlots }} additional member{{ $memberSlots > 1 ? 's' : '' }}. A leader-only group is also valid
+                    Up to {{ $memberSlots }} additional member{{ $memberSlots > 1 ? 's' : '' }}. A {{ strtolower($primaryRoleLabel) }}-only group is also valid
                     &mdash; leave a row blank to skip it. If you fill in a member, every field in that row is required.
                 </p>
 
@@ -364,6 +366,7 @@
 
             var isOpen = {{ $isOpen ? 'true' : 'false' }};
             var isTitleProposal = {{ $isTitleProposal ? 'true' : 'false' }};
+            var primaryRoleLabel = @json(strtolower($primaryRoleLabel));
             var memberSlots = {{ $memberSlots }};
             var sectionPattern = /^[1-9][A-Z]$/;
             var fields = ['last_name', 'first_name', 'middle_name', 'sex', 'section'@if ($category->research_track_required), 'research_track_name'@endif];
@@ -460,7 +463,7 @@
                     var key = identity(member);
                     if (seen.indexOf(key) !== -1) {
                         showError('members[' + i + '][last_name]', key === seen[0]
-                            ? 'This cannot match the group leader\'s name.'
+                            ? 'This cannot match the group ' + primaryRoleLabel + '\'s name.'
                             : 'This name is entered more than once.');
                         valid = false;
                         continue;
@@ -542,12 +545,12 @@
                     return parts.map(escapeHtml).join(' &middot; ');
                 }
 
-                rows.push(['Leader', describe(data.leader)]);
+                rows.push([@json($primaryRoleLabel), describe(data.leader)]);
 
                 if (data.members.length) {
                     rows.push(['Members', data.members.map(describe).join('<br>')]);
                 } else {
-                    rows.push(['Members', 'None &mdash; leader-only group']);
+                    rows.push(['Members', 'None &mdash; ' + primaryRoleLabel + '-only group']);
                 }
 
                 if (isTitleProposal) {

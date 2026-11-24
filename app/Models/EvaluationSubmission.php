@@ -20,6 +20,7 @@ class EvaluationSubmission extends Model
         'presentation_outcome_id',
         'raw_total_score',
         'weighted_total_score',
+        'weighted_presenter_score',
         'submitted_at',
         'reopened_by',
         'reopened_at',
@@ -35,13 +36,13 @@ class EvaluationSubmission extends Model
         ];
     }
 
-    public static function individualAndCriteriaFinalScore(?float $individualScore, ?float $criteriaScore): ?float
+    public static function standardFinalScore(?float $individualScore, ?float $groupScore): ?float
     {
-        if ($individualScore === null || $criteriaScore === null) {
+        if ($individualScore === null || $groupScore === null) {
             return null;
         }
 
-        return round(($individualScore * 0.30) + ($criteriaScore * 0.70), 2);
+        return round(($individualScore * 0.30) + ($groupScore * 0.70), 2);
     }
 
     public function presentationAttempt(): BelongsTo

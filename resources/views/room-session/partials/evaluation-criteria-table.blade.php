@@ -1,7 +1,7 @@
 {{--
     Expects: $version, $sections, $scoreLookup, $proposedTitleId (nullable —
     only set in Title Proposal mode, one call per registered title),
-    $readOnly
+    $readOnly, $scopeLabel (optional)
 
     Live-fill counterpart to admin/evaluation-library/partials/criteria-table.blade.php's
     read-only ($tableReadOnly = true) rendering — same table shape, same CSS
@@ -11,7 +11,7 @@
 <table class="eval-paper-criteria-table">
     <thead>
         <tr>
-            <th style="width: 62%;">Performance Indicators @unless ($version->isTechPitch())<span class="text-brand-muted fw-normal">(Group Rating)</span>@endunless</th>
+            <th style="width: 62%;">Performance Indicators <span class="text-brand-muted fw-normal">({{ $scopeLabel ?? 'Group Rating' }})</span></th>
             <th>Rating ({{ $version->scale_min }}&ndash;{{ $version->scale_max }})</th>
         </tr>
     </thead>

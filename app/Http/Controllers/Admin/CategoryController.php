@@ -813,7 +813,7 @@ class CategoryController extends Controller
                     ->whereHas('evaluationForm', fn ($query) => $query->where('college_id', $category->college_id))
                     ->where(function ($query) use ($category) {
                         $query->whereDoesntHave('applicablePresentationModes')
-                            ->orWhereHas('applicablePresentationModes', fn ($q) => $q->where('presentation_modes.id', $category->presentation_mode_id));
+                                ->orWhereHas('applicablePresentationModes', fn ($q) => $q->where('presentation_modes.id', $category->presentation_mode_id));
                     })
                     ->get()
                 : collect(),

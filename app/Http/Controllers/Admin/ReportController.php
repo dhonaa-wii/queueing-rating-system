@@ -64,7 +64,7 @@ class ReportController extends Controller
      */
     private function reportableCategories()
     {
-        return PresentationCategory::forAdminCollege()->whereHas('presentationMode', fn ($q) => $q->where('code', 'STANDARD'))
+        return PresentationCategory::forAdminCollege()->whereHas('presentationMode', fn ($q) => $q->whereIn('code', ['STANDARD', 'TECH_PITCH']))
             ->where(function ($query) {
                 $query->whereHas('researchGroups.presentationAttempts.evaluationSubmissions')
                     ->orWhereHas('categoryStatus', fn ($q) => $q->where('code', 'COMPLETED'));
@@ -77,13 +77,14 @@ class ReportController extends Controller
 
     public function grades(Request $request, PresentationCategory $category, GradeReportService $gradeReportService)
     {
-        $category->load(['academicYear', 'semester', 'college']);
+        $category->load(['academicYear', 'semester', 'college', 'presentationMode']);
 
-        $filters = $this->filters($request);
-        $sections = $gradeReportService->sectionsFor($category);
-        $hasUnassignedSection = $gradeReportService->hasUnassignedSection($category);
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+        $filters = $this->filters($request, $isTechPitch);
+        $sections = $isTechPitch ? collect() : $gradeReportService->sectionsFor($category);
+        $hasUnassignedSection = ! $isTechPitch && $gradeReportService->hasUnassignedSection($category);
         $dates = $gradeReportService->datesFor($category);
-        $tracks = $gradeReportService->tracksFor($category);
+        $tracks = $isTechPitch ? collect() : $gradeReportService->tracksFor($category);
         $rows = $gradeReportService->generate($category, $filters);
         $paymentTypes = $gradeReportService->paymentTypesFor($category);
         // Deliberately unfiltered: the Best Group is the category's running
@@ -119,6 +120,7 @@ class ReportController extends Controller
             'filters',
             'rows',
             'paymentTypes',
+            'isTechPitch',
             'bestGroups',
             'bestPresenters',
             'top',
@@ -132,14 +134,14 @@ class ReportController extends Controller
      * The grades table's filter state, shared by the page and its export so
      * the file always matches what the admin is looking at.
      */
-    private function filters(Request $request): array
+    private function filters(Request $request, bool $isTechPitch = false): array
     {
         return [
             'search' => trim((string) $request->query('q', '')),
-            'section' => $request->query('section') ?: null,
+            'section' => $isTechPitch ? null : ($request->query('section') ?: null),
             'date' => $request->query('date') ?: null,
-            'track' => $request->query('track') ?: null,
-            'sort' => $request->query('sort') === GradeReportService::SORT_LAST_NAME
+            'track' => $isTechPitch ? null : ($request->query('track') ?: null),
+            'sort' => ! $isTechPitch && $request->query('sort') === GradeReportService::SORT_LAST_NAME
                 ? GradeReportService::SORT_LAST_NAME
                 : GradeReportService::SORT_NAME,
         ];
@@ -202,9 +204,10 @@ class ReportController extends Controller
      */
     public function exportGrades(Request $request, PresentationCategory $category, GradeReportService $gradeReportService, GradeSpreadsheetExporter $exporter)
     {
-        $category->load(['academicYear', 'semester', 'college']);
+        $category->load(['academicYear', 'semester', 'college', 'presentationMode']);
 
-        $filters = $this->filters($request);
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+        $filters = $this->filters($request, $isTechPitch);
         [$filterLabel, $filename] = $this->exportLabels($filters, $category);
 
         $paymentTypes = $gradeReportService->paymentTypesFor($category);
@@ -213,7 +216,7 @@ class ReportController extends Controller
             $gradeReportService->generate($category, $filters),
             $filterLabel,
             $paymentTypes,
-            $this->selectedExportColumns($request, $paymentTypes),
+            $this->selectedExportColumns($request, $paymentTypes, $isTechPitch),
         );
 
         return response()->streamDownload(
@@ -230,9 +233,10 @@ class ReportController extends Controller
      */
     public function exportGradesPdf(Request $request, PresentationCategory $category, GradeReportService $gradeReportService, GradePdfExporter $exporter)
     {
-        $category->load(['academicYear', 'semester', 'college']);
+        $category->load(['academicYear', 'semester', 'college', 'presentationMode']);
 
-        $filters = $this->filters($request);
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+        $filters = $this->filters($request, $isTechPitch);
         [$filterLabel, $filename] = $this->exportLabels($filters, $category);
 
         $paymentTypes = $gradeReportService->paymentTypesFor($category);
@@ -242,7 +246,7 @@ class ReportController extends Controller
             $filterLabel,
             $paymentTypes,
             EvaluationLetterhead::forCollege($category->college_id),
-            $this->selectedExportColumns($request, $paymentTypes),
+            $this->selectedExportColumns($request, $paymentTypes, $isTechPitch),
         );
 
         return response($pdf, 200, [
@@ -371,11 +375,11 @@ class ReportController extends Controller
     /**
      * The optional columns picked in the export modal, in print order. A link
      * without `cols_sent` (an old bookmark) exports every column; with it, an
-     * empty pick exports only Name / Section / Track.
+     * empty pick exports only the mode's fixed identity columns.
      */
-    private function selectedExportColumns(Request $request, Collection $paymentTypes): array
+    private function selectedExportColumns(Request $request, Collection $paymentTypes, bool $isTechPitch = false): array
     {
-        $available = array_keys(GradeReportService::optionalExportColumns($paymentTypes));
+        $available = array_keys(GradeReportService::optionalExportColumns($paymentTypes, $isTechPitch));
 
         if (! $request->has('cols_sent')) {
             return $available;
@@ -661,7 +665,8 @@ class ReportController extends Controller
             'evaluationSubmissions.evaluationFormVersion.scaleLabels',
             'evaluationSubmissions.evaluationFormVersion.presentationOutcomes',
             'evaluationSubmissions.evaluationFormVersion.applicablePresentationModes',
-            'evaluationSubmissions.evaluationFormVersion.evaluationCriteria.childCriteria',
+            'evaluationSubmissions.evaluationFormVersion.evaluationCriteria.criterionScope',
+            'evaluationSubmissions.evaluationFormVersion.evaluationCriteria.childCriteria.criterionScope',
             'attemptPanelAssignments.assignmentStatus',
         ]);
     }

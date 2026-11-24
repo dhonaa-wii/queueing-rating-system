@@ -134,27 +134,22 @@
                     <tr>
                         <th>Researchers</th>
                         @unless ($isTitleProposal)
-                            <th class="center">{{ $isTechPitch ? 'Raw Score' : 'Individual (Raw Score)' }}</th>
+                            <th class="center">{{ $isTechPitch ? 'Presenter Grade' : 'Individual (Raw Score)' }}</th>
                         @endunless
-                        <th class="remarks">{{ $isTechPitch ? 'final score' : 'Remarks' }}</th>
+                        @unless ($isTechPitch)
+                            <th class="remarks">Remarks</th>
+                        @endunless
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($students as $student)
                         @php $studentScore = $studentScoreLookup->get($student->id)?->score; @endphp
                         <tr>
-                            <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ' (Leader)' : '' }}</td>
-                            @unless ($isTitleProposal)
-                                <td class="center">{{ $studentScore !== null ? $num($studentScore) : '—' }}</td>
-                            @endunless
+                            <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ($isTechPitch ? ' (Presenter)' : ' (Leader)') : '' }}</td>
                             @if ($isTechPitch)
-                                @php
-                                    $finalScore = \App\Models\EvaluationSubmission::individualAndCriteriaFinalScore(
-                                        $studentScore !== null ? (float) $studentScore : null,
-                                        $submission->weighted_total_score !== null ? (float) $submission->weighted_total_score : null,
-                                    );
-                                @endphp
-                                <td class="center">{{ $finalScore !== null ? $num($finalScore) . ' / 100' : '—' }}</td>
+                                <td class="center">{{ $student->is_leader && $submission->weighted_presenter_score !== null ? $num($submission->weighted_presenter_score) . ' / 100' : '' }}</td>
+                            @elseif (! $isTitleProposal)
+                                <td class="center">{{ $studentScore !== null ? $num($studentScore) : '—' }}</td>
                             @elseif ($loop->first)
                                 <td class="remarks" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
                                     @forelse ($version->presentationOutcomes as $outcome)
@@ -166,19 +161,18 @@
                             @endif
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $isTitleProposal ? 2 : 3 }}">No researchers registered.</td></tr>
+                        <tr><td colspan="{{ $isTechPitch || $isTitleProposal ? 2 : 3 }}">No researchers registered.</td></tr>
                     @endforelse
                     {{-- The adviser listed like a member (user-directed 2026-10-04); not scored. --}}
                     @if ($adviserName !== '')
                         <tr>
                             <td>{{ $adviserName }} (Adviser)</td>
-                            @unless ($isTitleProposal)
-                                <td class="center"></td>
-                            @endunless
                             @if ($isTechPitch)
                                 <td class="center"></td>
+                            @elseif (! $isTitleProposal)
+                                <td class="center"></td>
                             @endif
-                            @if ($students->isEmpty())
+                            @if ($students->isEmpty() && ! $isTechPitch)
                                 <td></td>
                             @endif
                         </tr>
@@ -198,12 +192,25 @@
                     @include('admin.reports.partials.evaluation-criteria-pdf', ['proposedTitleId' => $proposedTitle->id])
                 @endforeach
             @else
-                @include('admin.reports.partials.evaluation-criteria-pdf', ['proposedTitleId' => null])
-
-                <div class="box">
-                    <strong>{{ $isTechPitch ? 'Criteria Score (70%)' : 'Total Score' }}:</strong>
-                    {{ $submission->weighted_total_score !== null ? $num($submission->weighted_total_score) : '___' }} / 100
-                </div>
+                @if ($isTechPitch)
+                    @php
+                        $presenterSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'PRESENTER')->values();
+                        $pitchSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'GROUP')->values();
+                    @endphp
+                    @include('admin.reports.partials.evaluation-criteria-pdf', [
+                        'sections' => $presenterSections, 'proposedTitleId' => null, 'scopeLabel' => 'Presenter Rating',
+                    ])
+                    @include('admin.reports.partials.evaluation-criteria-pdf', [
+                        'sections' => $pitchSections, 'proposedTitleId' => null, 'scopeLabel' => 'Pitch Rating',
+                    ])
+                    <div class="box"><strong>Presenter Grade:</strong> {{ $submission->weighted_presenter_score !== null ? $num($submission->weighted_presenter_score) : '___' }} / 100</div>
+                    <div class="box"><strong>Pitch Grade:</strong> {{ $submission->weighted_total_score !== null ? $num($submission->weighted_total_score) : '___' }} / 100</div>
+                @else
+                    @include('admin.reports.partials.evaluation-criteria-pdf', ['proposedTitleId' => null])
+                    <div class="box">
+                        <strong>Total Score:</strong> {{ $submission->weighted_total_score !== null ? $num($submission->weighted_total_score) : '___' }} / 100
+                    </div>
+                @endif
             @endif
 
             <div class="box">

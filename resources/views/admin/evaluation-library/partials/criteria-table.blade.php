@@ -1,5 +1,6 @@
 {{--
-    Expects: $evaluationForm, $editingVersion, $sections, $tableReadOnly
+    Expects: $evaluationForm, $editingVersion, $sections, $tableReadOnly,
+    $scopeCode (GROUP or PRESENTER)
 
     The performance-indicator criteria/rating table. Extracted out of
     paper.blade.php so Title Proposal mode can render it once per proposed
@@ -10,7 +11,7 @@
 <table class="eval-paper-criteria-table">
     <thead>
         <tr>
-            <th style="width: 62%;">Performance Indicators @unless ($editingVersion->isTechPitch())<span class="text-brand-muted fw-normal">(Group Rating)</span>@endunless</th>
+            <th style="width: 62%;">Performance Indicators <span class="text-brand-muted fw-normal">({{ $scopeCode === 'PRESENTER' ? 'Presenter Rating' : ($editingVersion->isTechPitch() ? 'Innovative Pitch Rating' : 'Group Rating') }})</span></th>
             <th>Rating ({{ $editingVersion->scale_min }}&ndash;{{ $editingVersion->scale_max }})</th>
         </tr>
     </thead>
@@ -36,7 +37,7 @@
 
         @forelse ($sections as $section)
             @php $items = $section->childCriteria->sortBy('sort_order')->values(); @endphp
-            <tr class="eval-section-row" data-eval-row data-row-type="section" data-row-id="{{ $section->id }}">
+            <tr class="eval-section-row" data-eval-row data-row-type="section" data-row-id="{{ $section->id }}" data-scope-code="{{ $scopeCode }}">
                 <td colspan="2">
                     @if ($tableReadOnly)
                         {{ $loop->iteration }}. {{ $section->name }}
@@ -50,7 +51,7 @@
                                    class="eval-plain-input eval-section-name-input" data-autosave-input placeholder="Section name">
                             <span>(</span><input type="number" step="0.01" min="0" max="100" name="weight"
                                    value="{{ rtrim(rtrim(number_format((float) ($section->weight ?? 0), 2), '0'), '.') }}"
-                                   class="eval-plain-input eval-weight-input" data-autosave-input><span>%)</span>
+                                   class="eval-plain-input eval-weight-input" data-weight-scope="{{ $scopeCode }}" data-autosave-input><span>%)</span>
                         </form>
                         <div class="eval-row-actions">
                             <form method="POST" action="{{ route('admin.evaluation-library.sections.move', [$evaluationForm, $editingVersion, $section]) }}" data-ajax="refresh">
@@ -70,7 +71,7 @@
                 </td>
             </tr>
             @foreach ($items as $item)
-                <tr class="eval-item-row" data-eval-row data-row-type="item" data-row-id="{{ $item->id }}" data-section-id="{{ $section->id }}">
+                <tr class="eval-item-row" data-eval-row data-row-type="item" data-row-id="{{ $item->id }}" data-section-id="{{ $section->id }}" data-scope-code="{{ $scopeCode }}">
                     <td class="ps-4">
                         @if ($tableReadOnly)
                             {{ $loop->parent->iteration }}.{{ $loop->iteration }} {{ $item->name }}
@@ -122,13 +123,13 @@
                         <button type="button" class="btn btn-sm btn-outline-brand" data-add-row
                                 data-kind="section" data-position="before"
                                 data-create-url="{{ route('admin.evaluation-library.sections.store', [$evaluationForm, $editingVersion]) }}"
-                                data-create-value="New Section">
+                                data-create-value="New Section" data-scope-code="{{ $scopeCode }}">
                             + Criteria (Above)
                         </button>
                         <button type="button" class="btn btn-sm btn-outline-brand" data-add-row
                                 data-kind="section" data-position="after"
                                 data-create-url="{{ route('admin.evaluation-library.sections.store', [$evaluationForm, $editingVersion]) }}"
-                                data-create-value="New Section">
+                                data-create-value="New Section" data-scope-code="{{ $scopeCode }}">
                             + Criteria (Below)
                         </button>
 
@@ -136,14 +137,16 @@
                                 data-kind="item" data-position="before"
                                 data-create-url-template="{{ route('admin.evaluation-library.items.store', [$evaluationForm, $editingVersion, 'REPLACE_SECTION_ID']) }}"
                                 data-create-value="New Criterion"
-                                data-fallback-section-id="{{ $lastSection?->id }}" @disabled(! $lastSection)>
+                                data-fallback-section-id="{{ $lastSection?->id }}"
+                                data-scope-code="{{ $scopeCode }}" @disabled(! $lastSection)>
                             + Rating (Above)
                         </button>
                         <button type="button" class="btn btn-sm btn-outline-brand" data-add-row
                                 data-kind="item" data-position="after"
                                 data-create-url-template="{{ route('admin.evaluation-library.items.store', [$evaluationForm, $editingVersion, 'REPLACE_SECTION_ID']) }}"
                                 data-create-value="New Criterion"
-                                data-fallback-section-id="{{ $lastSection?->id }}" @disabled(! $lastSection)>
+                                data-fallback-section-id="{{ $lastSection?->id }}"
+                                data-scope-code="{{ $scopeCode }}" @disabled(! $lastSection)>
                             + Rating (Below)
                         </button>
                     </div>
