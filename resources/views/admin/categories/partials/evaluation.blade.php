@@ -1,5 +1,10 @@
 @php
-    $activeAssignment = $category->categoryEvaluationForms->whereNull('effective_until')->sortByDesc('effective_from')->first();
+    $availableVersionIds = $availableFormVersions->pluck('id');
+    $activeAssignment = $category->categoryEvaluationForms
+        ->whereNull('effective_until')
+        ->whereIn('evaluation_form_version_id', $availableVersionIds)
+        ->sortByDesc('effective_from')
+        ->first();
     $usesTrackForms = $category->usesTrackEvaluationForms();
     $activeTracks = $category->researchTracks->where('is_active', true)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
 @endphp
@@ -42,10 +47,6 @@
                                             @foreach ($availableFormVersions as $version)
                                                 <option value="{{ $version->id }}" @selected($track->evaluation_form_version_id === $version->id)>{{ $version->evaluationForm->name }}{{ $version->isTechPitch() ? ' · Tech Pitch' : '' }}</option>
                                             @endforeach
-                                            {{-- A form assigned earlier that is no longer offered (unpublished, other mode) still shows as selected. --}}
-                                            @if ($track->evaluationFormVersion && ! $availableFormVersions->contains('id', $track->evaluation_form_version_id))
-                                                <option value="{{ $track->evaluation_form_version_id }}" selected disabled>{{ $track->evaluationFormVersion->evaluationForm->name }}{{ $track->evaluationFormVersion->isTechPitch() ? ' · Tech Pitch' : '' }}</option>
-                                            @endif
                                         </select>
                                         <button type="submit" class="btn btn-brand btn-sm text-nowrap"><x-icon name="user-check" /> Assign</button>
                                     </form>

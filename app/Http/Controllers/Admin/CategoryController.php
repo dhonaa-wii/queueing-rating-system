@@ -122,7 +122,12 @@ class CategoryController extends Controller
             ]);
         }
 
+        $modeChanged = (int) $validated['presentation_mode_id'] !== (int) $category->presentation_mode_id;
         $category->update($validated);
+
+        if ($modeChanged) {
+            $this->removeIncompatibleEvaluationAssignments($category);
+        }
 
         if ($request->wantsJson()) {
             return response()->json(['message' => 'Category information updated.']);
@@ -618,11 +623,11 @@ class CategoryController extends Controller
 
         // Only a form of the category's own college (AdminCollege).
         abort_unless(
-            EvaluationFormVersion::whereKey($validated['evaluation_form_version_id'])
-                ->whereHas('evaluationForm', fn ($q) => $q->where('college_id', $category->college_id))
+            $this->availableFormVersionsQuery($category)
+                ->whereKey($validated['evaluation_form_version_id'])
                 ->exists(),
             422,
-            'That evaluation form belongs to another college.'
+            'That evaluation form is not available for this category mode.'
         );
 
         $category->categoryEvaluationForms()->update(['effective_until' => now()]);
@@ -653,11 +658,11 @@ class CategoryController extends Controller
         ]);
 
         abort_unless(
-            EvaluationFormVersion::whereKey($validated['evaluation_form_version_id'])
-                ->whereHas('evaluationForm', fn ($q) => $q->where('college_id', $category->college_id))
+            $this->availableFormVersionsQuery($category)
+                ->whereKey($validated['evaluation_form_version_id'])
                 ->exists(),
             422,
-            'That evaluation form belongs to another college.'
+            'That evaluation form is not available for this category mode.'
         );
 
         $track->update(['evaluation_form_version_id' => $validated['evaluation_form_version_id']]);
@@ -807,19 +812,63 @@ class CategoryController extends Controller
             // Configuration tab is locked on the create() screen, so this stays empty
             // for a not-yet-created category rather than querying a null mode id.
             'availableFormVersions' => $category
-                ? EvaluationFormVersion::with('evaluationForm')
-                    ->whereHas('status', fn ($query) => $query->where('code', 'ACTIVE'))
-                    // Only the category's own college's forms (AdminCollege).
-                    ->whereHas('evaluationForm', fn ($query) => $query->where('college_id', $category->college_id))
-                    ->where(function ($query) use ($category) {
-                        $query->whereDoesntHave('applicablePresentationModes')
-                                ->orWhereHas('applicablePresentationModes', fn ($q) => $q->where('presentation_modes.id', $category->presentation_mode_id));
-                    })
-                    ->get()
+                ? $this->availableFormVersionsQuery($category)->with('evaluationForm')->get()
                 : collect(),
             'queueOutcome' => $queueOutcome,
             'queueAssignments' => $queueAssignments,
             'capacityAnalysis' => $capacityAnalysis,
         ];
+    }
+
+    /**
+     * Active evaluation sheets assignable to this category. Tech Pitch is a
+     * strict sheet type: it never accepts legacy unrestricted or Standard
+     * sheets. Every other mode excludes Tech Pitch sheets, while retaining
+     * the legacy unrestricted fallback for pre-mode forms.
+     */
+    private function availableFormVersionsQuery(PresentationCategory $category)
+    {
+        $category->loadMissing('presentationMode');
+        $isTechPitch = $category->presentationMode?->code === 'TECH_PITCH';
+
+        $query = EvaluationFormVersion::query()
+            ->whereHas('status', fn ($status) => $status->where('code', 'ACTIVE'))
+            ->whereHas('evaluationForm', fn ($form) => $form->where('college_id', $category->college_id));
+
+        if ($isTechPitch) {
+            return $query
+                ->where('sheet_type', EvaluationFormVersion::SHEET_TECH_PITCH)
+                ->whereHas('applicablePresentationModes', fn ($mode) => $mode->where('presentation_modes.id', $category->presentation_mode_id));
+        }
+
+        return $query
+            ->where('sheet_type', '!=', EvaluationFormVersion::SHEET_TECH_PITCH)
+            ->where(function ($versions) use ($category) {
+                $versions->whereDoesntHave('applicablePresentationModes')
+                    ->orWhereHas('applicablePresentationModes', fn ($mode) => $mode->where('presentation_modes.id', $category->presentation_mode_id));
+            });
+    }
+
+    /** End assignments that became invalid when a draft category changed mode. */
+    private function removeIncompatibleEvaluationAssignments(PresentationCategory $category): void
+    {
+        $category->unsetRelation('presentationMode');
+        $allowedVersionIds = $this->availableFormVersionsQuery($category)->pluck('id');
+
+        $category->categoryEvaluationForms()
+            ->whereNull('effective_until')
+            ->when(
+                $allowedVersionIds->isNotEmpty(),
+                fn ($assignments) => $assignments->whereNotIn('evaluation_form_version_id', $allowedVersionIds),
+            )
+            ->update(['effective_until' => now()]);
+
+        $category->researchTracks()
+            ->whereNotNull('evaluation_form_version_id')
+            ->when(
+                $allowedVersionIds->isNotEmpty(),
+                fn ($tracks) => $tracks->whereNotIn('evaluation_form_version_id', $allowedVersionIds),
+            )
+            ->update(['evaluation_form_version_id' => null]);
     }
 }
