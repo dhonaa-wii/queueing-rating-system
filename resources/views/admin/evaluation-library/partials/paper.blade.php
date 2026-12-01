@@ -11,7 +11,7 @@
     $selectedMode = $editingVersion->applicablePresentationModes->first();
     $isTitleProposal = $selectedMode?->code === 'TITLE_PROPOSAL';
     $isTechPitch = $editingVersion->isTechPitch();
-    $illustrativeResearchers = [$isTechPitch ? 'Presenter' : 'Leader', 'Member 1', 'Member 2', 'Member 3'];
+    $illustrativeResearchers = ['Leader', 'Member 1', 'Member 2', 'Member 3'];
     $presenterSections = $sections->filter(fn ($section) => $section->criterionScope?->code === 'PRESENTER')->values();
     $pitchSections = $sections->filter(fn ($section) => $section->criterionScope?->code !== 'PRESENTER')->values();
 @endphp
@@ -46,27 +46,47 @@
         </table>
     @endunless
 
-    <table class="eval-paper-researchers-table">
-        <thead>
-            <tr>
-                <th>{{ $isTechPitch ? 'Presenter' : 'Researchers' }}</th>
-                @unless ($isTitleProposal)
-                    <th>{{ $isTechPitch ? 'Presenter Grade' : 'Individual (Raw Score)' }}</th>
-                @endunless
-                @unless ($isTechPitch)
-                    <th>Remarks</th>
-                @endunless
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($illustrativeResearchers as $role)
+    @if ($isTechPitch)
+        @include('partials.tech-pitch-researchers', [
+            'students' => [
+                ['is_leader' => true, 'full_name' => 'Presenter name'],
+                ['is_leader' => false, 'full_name' => 'Member name'],
+                ['is_leader' => false, 'full_name' => 'Member name'],
+                ['is_leader' => false, 'full_name' => 'Member name'],
+            ],
+            'adviserName' => 'Adviser name',
+            'presenterGrade' => null,
+            'pitchGrade' => null,
+        ])
+    @else
+        <table class="eval-paper-researchers-table">
+            <thead>
                 <tr>
-                    <td class="text-brand-muted">{{ $loop->iteration }}. {{ $role }} <span class="eval-illustrative-tag">(auto-filled)</span></td>
-                    @if ($isTechPitch)
-                        <td class="eval-info-value text-brand-muted">{{ $loop->first ? '___ / 100' : '' }}</td>
-                    @elseif (! $isTitleProposal)
-                        <td class="eval-info-value"></td>
-                        @if ($loop->first)
+                    <th>Researchers</th>
+                    @unless ($isTitleProposal)
+                        <th>Individual (Raw Score)</th>
+                    @endunless
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($illustrativeResearchers as $role)
+                    <tr>
+                        <td class="text-brand-muted">{{ $loop->iteration }}. {{ $role }} <span class="eval-illustrative-tag">(auto-filled)</span></td>
+                        @if (! $isTitleProposal)
+                            <td class="eval-info-value"></td>
+                            @if ($loop->first)
+                                <td class="eval-remarks-cell" rowspan="{{ count($illustrativeResearchers) + 1 }}">
+                                    @forelse ($editingVersion->presentationOutcomes as $outcome)
+                                        <div class="eval-remark-option">
+                                            <span class="eval-checkbox-glyph">&#9633;</span> {{ $outcome->name }}
+                                        </div>
+                                    @empty
+                                        <span class="text-brand-muted small">&mdash;</span>
+                                    @endforelse
+                                </td>
+                            @endif
+                        @elseif ($loop->first)
                             <td class="eval-remarks-cell" rowspan="{{ count($illustrativeResearchers) + 1 }}">
                                 @forelse ($editingVersion->presentationOutcomes as $outcome)
                                     <div class="eval-remark-option">
@@ -77,27 +97,17 @@
                                 @endforelse
                             </td>
                         @endif
-                    @elseif ($loop->first)
-                        <td class="eval-remarks-cell" rowspan="{{ count($illustrativeResearchers) + 1 }}">
-                            @forelse ($editingVersion->presentationOutcomes as $outcome)
-                                <div class="eval-remark-option">
-                                    <span class="eval-checkbox-glyph">&#9633;</span> {{ $outcome->name }}
-                                </div>
-                            @empty
-                                <span class="text-brand-muted small">&mdash;</span>
-                            @endforelse
-                        </td>
+                    </tr>
+                @endforeach
+                <tr class="eval-adviser-row">
+                    <td class="text-brand-muted">Adviser <span class="eval-illustrative-tag">(auto-filled)</span></td>
+                    @if (! $isTitleProposal)
+                        <td class="eval-info-value"></td>
                     @endif
                 </tr>
-            @endforeach
-            <tr class="eval-adviser-row">
-                <td class="text-brand-muted">Adviser <span class="eval-illustrative-tag">(auto-filled)</span></td>
-                @if ($isTechPitch || ! $isTitleProposal)
-                    <td class="eval-info-value"></td>
-                @endif
-            </tr>
-        </tbody>
-    </table>
+            </tbody>
+        </table>
+    @endif
 
     @if ($isTitleProposal)
         {{-- Builder shows exactly one title block — this is the one real,
@@ -143,12 +153,6 @@
                 'tableReadOnly' => $readOnly,
                 'scopeCode' => 'GROUP',
             ])
-            <div class="eval-paper-footer-box">
-                <strong>Presenter Grade:</strong> <span class="text-brand-muted">___ / 100</span>
-            </div>
-            <div class="eval-paper-footer-box">
-                <strong>Innovative Pitch Grade:</strong> <span class="text-brand-muted">___ / 100</span>
-            </div>
         @else
             @include('admin.evaluation-library.partials.criteria-table', [
                 'evaluationForm' => $evaluationForm,

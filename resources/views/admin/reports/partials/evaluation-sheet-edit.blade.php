@@ -54,63 +54,65 @@
             </table>
         @endunless
 
-        <table class="eval-paper-researchers-table">
-            <thead>
-                <tr>
-                    <th>Researchers</th>
-                    @unless ($isTitleProposal)
-                        <th>{{ $isTechPitch ? 'Presenter Grade' : 'Individual (Raw Score)' }}</th>
-                    @endunless
-                    @unless ($isTechPitch)
-                        <th>Remarks</th>
-                    @endunless
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($students as $student)
-                    @php $studentScore = $studentScoreLookup->get($student->id)?->score; @endphp
+        @if ($isTechPitch)
+            @include('partials.tech-pitch-researchers', [
+                'presenterGrade' => $submission->weighted_presenter_score,
+                'pitchGrade' => $submission->weighted_total_score,
+            ])
+        @else
+            <table class="eval-paper-researchers-table">
+                <thead>
                     <tr>
-                        <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ($isTechPitch ? ' (Presenter)' : ' (Leader)') : '' }}</td>
-                        @if ($isTechPitch)
-                            <td class="eval-info-value">{{ $student->is_leader && $submission->weighted_presenter_score !== null ? number_format($submission->weighted_presenter_score, 2).' / 100' : '' }}</td>
-                        @elseif (! $isTitleProposal)
-                            <td class="eval-info-value">
-                                <input type="number" class="form-control form-control-sm sheet-edit-score" min="0" max="100" step="0.01"
-                                       name="student_scores[{{ $student->id }}]"
-                                       value="{{ $studentScore !== null ? rtrim(rtrim(number_format($studentScore, 2, '.', ''), '0'), '.') : '' }}">
-                            </td>
-                        @elseif ($loop->first)
-                            <td class="eval-remarks-cell" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
-                                @forelse ($version->presentationOutcomes as $outcome)
-                                    @unless ($isTitleProposal)
-                                        {{-- Standard: recomputed from the score on save. --}}
-                                        <div class="eval-remark-option">
-                                            <span class="eval-checkbox-glyph">{!! $submission->presentation_outcome_id == $outcome->id ? '&#9745;' : '&#9633;' !!}</span> {{ $outcome->name }}
-                                        </div>
-                                        @continue
-                                    @endunless
-                                    <label class="eval-remark-option d-flex align-items-center gap-1">
-                                        <input type="radio" class="form-check-input mt-0" name="presentation_outcome_id" value="{{ $outcome->id }}"
-                                               @checked($submission->presentation_outcome_id == $outcome->id)>
-                                        {{ $outcome->name }}
-                                    </label>
-                                @empty
-                                    <span class="text-brand-muted small">—</span>
-                                @endforelse
-                            </td>
-                        @endif
+                        <th>Researchers</th>
+                        @unless ($isTitleProposal)
+                            <th>Individual (Raw Score)</th>
+                        @endunless
+                        <th>Remarks</th>
                     </tr>
-                @empty
-                    <tr><td colspan="{{ $isTechPitch || $isTitleProposal ? 2 : 3 }}" class="text-brand-muted">No researchers registered.</td></tr>
-                @endforelse
-                @include('admin.evaluation-library.partials.paper-adviser-row', [
-                    'adviserName' => $adviserName,
-                    'isTitleProposal' => $isTitleProposal,
-                    'remarksSpanned' => $students->isNotEmpty(),
-                    'isTechPitch' => $isTechPitch,
-                ])
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @forelse ($students as $student)
+                        @php $studentScore = $studentScoreLookup->get($student->id)?->score; @endphp
+                        <tr>
+                            <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ' (Leader)' : '' }}</td>
+                            @if (! $isTitleProposal)
+                                <td class="eval-info-value">
+                                    <input type="number" class="form-control form-control-sm sheet-edit-score" min="0" max="100" step="0.01"
+                                           name="student_scores[{{ $student->id }}]"
+                                           value="{{ $studentScore !== null ? rtrim(rtrim(number_format($studentScore, 2, '.', ''), '0'), '.') : '' }}">
+                                </td>
+                            @elseif ($loop->first)
+                                <td class="eval-remarks-cell" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
+                                    @forelse ($version->presentationOutcomes as $outcome)
+                                        @unless ($isTitleProposal)
+                                            {{-- Standard: recomputed from the score on save. --}}
+                                            <div class="eval-remark-option">
+                                                <span class="eval-checkbox-glyph">{!! $submission->presentation_outcome_id == $outcome->id ? '&#9745;' : '&#9633;' !!}</span> {{ $outcome->name }}
+                                            </div>
+                                            @continue
+                                        @endunless
+                                        <label class="eval-remark-option d-flex align-items-center gap-1">
+                                            <input type="radio" class="form-check-input mt-0" name="presentation_outcome_id" value="{{ $outcome->id }}"
+                                                   @checked($submission->presentation_outcome_id == $outcome->id)>
+                                            {{ $outcome->name }}
+                                        </label>
+                                    @empty
+                                        <span class="text-brand-muted small">—</span>
+                                    @endforelse
+                                </td>
+                            @endif
+                        </tr>
+                    @empty
+                        <tr><td colspan="{{ $isTitleProposal ? 2 : 3 }}" class="text-brand-muted">No researchers registered.</td></tr>
+                    @endforelse
+                    @include('admin.evaluation-library.partials.paper-adviser-row', [
+                        'adviserName' => $adviserName,
+                        'isTitleProposal' => $isTitleProposal,
+                        'remarksSpanned' => $students->isNotEmpty(),
+                    ])
+                </tbody>
+            </table>
+        @endif
 
         @if ($isTitleProposal)
             @foreach ($proposedTitles as $proposedTitle)
@@ -149,18 +151,6 @@
                     'proposedTitleId' => null, 'readOnly' => false,
                 ])
             @endif
-        @endif
-
-        @if ($isTechPitch)
-            <div class="eval-paper-footer-box">
-                <strong>Presenter Grade:</strong> {{ $submission->weighted_presenter_score !== null ? number_format($submission->weighted_presenter_score, 2) : '___' }} / 100
-            </div>
-            <div class="eval-paper-footer-box">
-                <strong>Pitch Grade:</strong>
-                <span data-eval-criteria-score="{{ $submission->weighted_total_score ?? '' }}">
-                    {{ $submission->weighted_total_score !== null ? number_format($submission->weighted_total_score, 2) : '___' }}
-                </span> / 100
-            </div>
         @endif
 
         <div class="eval-paper-footer-box">

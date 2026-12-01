@@ -129,56 +129,58 @@
                 </table>
             @endunless
 
-            <table class="people">
-                <thead>
-                    <tr>
-                        <th>Researchers</th>
-                        @unless ($isTitleProposal)
-                            <th class="center">{{ $isTechPitch ? 'Presenter Grade' : 'Individual (Raw Score)' }}</th>
-                        @endunless
-                        @unless ($isTechPitch)
+            @if ($isTechPitch)
+                @include('partials.tech-pitch-researchers', [
+                    'presenterGrade' => $submission->weighted_presenter_score,
+                    'pitchGrade' => $submission->weighted_total_score,
+                    'tableClass' => 'people',
+                ])
+            @else
+                <table class="people">
+                    <thead>
+                        <tr>
+                            <th>Researchers</th>
+                            @unless ($isTitleProposal)
+                                <th class="center">Individual (Raw Score)</th>
+                            @endunless
                             <th class="remarks">Remarks</th>
-                        @endunless
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($students as $student)
-                        @php $studentScore = $studentScoreLookup->get($student->id)?->score; @endphp
-                        <tr>
-                            <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ($isTechPitch ? ' (Presenter)' : ' (Leader)') : '' }}</td>
-                            @if ($isTechPitch)
-                                <td class="center">{{ $student->is_leader && $submission->weighted_presenter_score !== null ? $num($submission->weighted_presenter_score) . ' / 100' : '' }}</td>
-                            @elseif (! $isTitleProposal)
-                                <td class="center">{{ $studentScore !== null ? $num($studentScore) : '—' }}</td>
-                            @elseif ($loop->first)
-                                <td class="remarks" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
-                                    @forelse ($version->presentationOutcomes as $outcome)
-                                        <div class="remark">{!! $submission->presentation_outcome_id == $outcome->id ? '[x]' : '[&nbsp;&nbsp;]' !!} {{ $outcome->name }}</div>
-                                    @empty
-                                        —
-                                    @endforelse
-                                </td>
-                            @endif
                         </tr>
-                    @empty
-                        <tr><td colspan="{{ $isTechPitch || $isTitleProposal ? 2 : 3 }}">No researchers registered.</td></tr>
-                    @endforelse
-                    {{-- The adviser listed like a member (user-directed 2026-10-04); not scored. --}}
-                    @if ($adviserName !== '')
-                        <tr>
-                            <td>{{ $adviserName }} (Adviser)</td>
-                            @if ($isTechPitch)
-                                <td class="center"></td>
-                            @elseif (! $isTitleProposal)
-                                <td class="center"></td>
-                            @endif
-                            @if ($students->isEmpty() && ! $isTechPitch)
-                                <td></td>
-                            @endif
-                        </tr>
-                    @endif
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @forelse ($students as $student)
+                            @php $studentScore = $studentScoreLookup->get($student->id)?->score; @endphp
+                            <tr>
+                                <td>{{ $loop->iteration }}. {{ $student->full_name }}{{ $student->is_leader ? ' (Leader)' : '' }}</td>
+                                @if (! $isTitleProposal)
+                                    <td class="center">{{ $studentScore !== null ? $num($studentScore) : '—' }}</td>
+                                @elseif ($loop->first)
+                                    <td class="remarks" rowspan="{{ max($students->count(), 1) + ($adviserName !== '' ? 1 : 0) }}">
+                                        @forelse ($version->presentationOutcomes as $outcome)
+                                            <div class="remark">{!! $submission->presentation_outcome_id == $outcome->id ? '[x]' : '[&nbsp;&nbsp;]' !!} {{ $outcome->name }}</div>
+                                        @empty
+                                            —
+                                        @endforelse
+                                    </td>
+                                @endif
+                            </tr>
+                        @empty
+                            <tr><td colspan="{{ $isTitleProposal ? 2 : 3 }}">No researchers registered.</td></tr>
+                        @endforelse
+                        {{-- The adviser listed like a member (user-directed 2026-10-04); not scored. --}}
+                        @if ($adviserName !== '')
+                            <tr>
+                                <td>{{ $adviserName }} (Adviser)</td>
+                                @if (! $isTitleProposal)
+                                    <td class="center"></td>
+                                @endif
+                                @if ($students->isEmpty())
+                                    <td></td>
+                                @endif
+                            </tr>
+                        @endif
+                    </tbody>
+                </table>
+            @endif
 
             @if ($isTitleProposal)
                 @foreach ($proposedTitles as $proposedTitle)
@@ -203,8 +205,6 @@
                     @include('admin.reports.partials.evaluation-criteria-pdf', [
                         'sections' => $pitchSections, 'proposedTitleId' => null, 'scopeLabel' => 'Pitch Rating',
                     ])
-                    <div class="box"><strong>Presenter Grade:</strong> {{ $submission->weighted_presenter_score !== null ? $num($submission->weighted_presenter_score) : '___' }} / 100</div>
-                    <div class="box"><strong>Pitch Grade:</strong> {{ $submission->weighted_total_score !== null ? $num($submission->weighted_total_score) : '___' }} / 100</div>
                 @else
                     @include('admin.reports.partials.evaluation-criteria-pdf', ['proposedTitleId' => null])
                     <div class="box">
