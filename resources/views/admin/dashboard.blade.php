@@ -3,6 +3,10 @@
 @section('title', 'Administrator Dashboard')
 @section('heading', 'Dashboard')
 
+@section('topbar-search')
+    @include('admin.partials.title-search')
+@endsection
+
 @push('styles')
     <style>
         .db {

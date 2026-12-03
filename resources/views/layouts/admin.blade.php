@@ -306,6 +306,7 @@
                     @elseif (trim($__env->yieldContent('back-link')) !== '')
                         <div>@yield('back-link')</div>
                     @endif
+                    @yield('topbar-search')
                 </div>
 
                 <div class="d-flex align-items-center gap-2">

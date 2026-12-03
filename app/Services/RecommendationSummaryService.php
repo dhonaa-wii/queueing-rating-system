@@ -70,6 +70,11 @@ class RecommendationSummaryService
         return $this->build(PresentationAttempt::whereIn('research_group_id', $groupIds));
     }
 
+    public function rowsForGroups(array $groupIds): Collection
+    {
+        return $this->build(PresentationAttempt::whereIn('research_group_id', $groupIds));
+    }
+
     /**
      * One completed attempt as the Recommendation Form: research title,
      * researchers, actual defense date, the panel's comments as numbered
@@ -170,6 +175,7 @@ class RecommendationSummaryService
             ->values()
             ->map(fn (PresentationAttempt $attempt, int $index) => (object) [
                 'attempt_id' => $attempt->id,
+                'group_id' => $attempt->research_group_id,
                 'sequence' => $index + 1,
                 'category_id' => $attempt->researchGroup->category_id,
                 'category_name' => $attempt->researchGroup->category?->name ?? '—',

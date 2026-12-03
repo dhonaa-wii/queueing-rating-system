@@ -146,6 +146,14 @@ Route::middleware(['auth', 'account.active'])->group(function () {
 
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])
         ->name('admin.dashboard')->middleware('role:ADMIN');
+    Route::get('/admin/dashboard/titles', [AdminDashboardController::class, 'searchTitles'])
+        ->name('admin.dashboard.titles')->middleware('role:ADMIN');
+    Route::get('/admin/dashboard/titles/{groupId}', [AdminDashboardController::class, 'titleDetails'])
+        ->whereNumber('groupId')->name('admin.dashboard.title-details')->middleware('role:ADMIN');
+    Route::get('/admin/dashboard/tracks', [\App\Http\Controllers\Admin\TrackTitleController::class, 'search'])
+        ->name('admin.dashboard.tracks')->middleware('role:ADMIN');
+    Route::get('/admin/dashboard/track-titles', [\App\Http\Controllers\Admin\TrackTitleController::class, 'index'])
+        ->name('admin.dashboard.track-titles')->middleware('role:ADMIN');
 
     // Global (not category-nested) — the Dashboard's Needs Attention card and
     // Group & Panel Assignment's needs-attention list both post here. The

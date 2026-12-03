@@ -19,6 +19,7 @@ use App\Models\Semester;
 use App\Models\User;
 use App\Services\NotificationService;
 use App\Support\FocusLink;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 class DashboardController extends Controller
@@ -45,6 +46,88 @@ class DashboardController extends Controller
         ['label' => '80–89', 'min' => 80, 'max' => 90],
         ['label' => '90–100', 'min' => 90, 'max' => 100.0001],
     ];
+
+    public function searchTitles(Request $request)
+    {
+        $term = trim($request->validate(['q' => 'nullable|string|max:300'])['q'] ?? '');
+        if ($term === '') {
+            return response()->json([]);
+        }
+
+        $pattern = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $groups = PresentationCategory::forAdminCollege()
+            ->join('research_groups as g', 'g.category_id', '=', 'presentation_categories.id')
+            ->leftJoin('students as leader', function ($join) {
+                $join->on('leader.research_group_id', '=', 'g.id')->where('leader.is_leader', true);
+            })
+            ->select('g.id as group_id', 'presentation_categories.name as category', 'leader.research_track_name as track');
+
+        $projects = (clone $groups)->addSelect('g.current_project_title as title')
+            ->whereRaw("LOWER(g.current_project_title) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
+        $proposals = $groups->join('proposed_titles as p', 'p.research_group_id', '=', 'g.id')
+            ->addSelect('p.title_text as title')
+            ->whereRaw("LOWER(p.title_text) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
+
+        return response()->json($projects->toBase()->union($proposals)->orderBy('title')->orderBy('category')->get());
+    }
+
+    public function titleDetails(Request $request, int $groupId)
+    {
+        $title = $request->validate(['title' => 'required|string|max:300'])['title'];
+        $group = ResearchGroup::whereHas('category', fn ($q) => $q->forAdminCollege())
+            ->with(['students', 'category', 'proposedTitles', 'technicalAdviser.profile', 'panelistChoices.panelist.profile'])
+            ->findOrFail($groupId);
+        $proposals = $group->proposedTitles->filter(fn ($p) => $p->title_text === $title);
+        $current = $title === $group->current_project_title;
+        abort_unless($current || $proposals->isNotEmpty(), 404);
+
+        $attempts = $group->presentationAttempts()
+            ->when(! $current, function ($query) use ($proposals) {
+                $query->where(function ($q) use ($proposals) {
+                    $q->whereIn('id', $proposals->pluck('presentation_attempt_id')->filter());
+                    if ($proposals->contains('presentation_attempt_id', null)) {
+                        $q->orWhereDoesntHave('proposedTitles');
+                    }
+                });
+            })
+            ->with([
+                'presentationStatus',
+                'attemptPanelAssignments' => fn ($q) => $q
+                    ->whereHas('assignmentStatus', fn ($s) => $s->whereNotIn('code', ['REPLACED', 'WITHDRAWN']))
+                    ->whereHas('assignmentKind', fn ($s) => $s->where('code', '!=', 'BACKUP_PANELIST'))
+                    ->orderByDesc('is_lead')->orderBy('id'),
+                'attemptPanelAssignments.panelist.profile',
+                'evaluationSubmissions' => fn ($q) => $q->whereHas('submissionStatus',
+                    fn ($s) => $s->whereIn('code', ['SUBMITTED', 'FINALIZED']))->orderBy('submitted_at'),
+                'evaluationSubmissions.panelist.profile',
+            ])->orderByDesc('attempt_number')->get();
+
+        $presentations = $attempts->map(function ($attempt) {
+            $completed = $attempt->presentationStatus?->code === 'COMPLETED';
+            $comments = $completed ? $attempt->evaluationSubmissions->groupBy('panelist_user_id') : collect();
+            $panel = $attempt->attemptPanelAssignments->pluck('panelist', 'panelist_user_id')
+                ->union($comments->map(fn ($sheets) => $sheets->first()->panelist));
+            $chairs = $attempt->attemptPanelAssignments->where('is_lead', true)->pluck('panelist_user_id');
+
+            return [
+                'number' => $attempt->attempt_number,
+                'date' => $completed ? $attempt->completed_at?->format('M j, Y') : null,
+                'panel' => $panel->map(fn ($person, $id) => [
+                    'name' => $this->displayName($person),
+                    'is_chair' => $chairs->contains($id),
+                    'remarks' => $comments->get($id, collect())->pluck('remarks')->filter(fn ($r) => trim((string) $r) !== ''),
+                ]),
+            ];
+        });
+
+        $chosenPanel = $group->panelistChoices->map(fn ($choice) => [
+            'name' => $this->displayName($choice->panelist),
+            'is_chair' => (int) $choice->sort_order === 1,
+        ]);
+        $adviser = $group->technical_adviser_name ?: ($group->technicalAdviser ? $this->displayName($group->technicalAdviser) : null);
+
+        return view('admin.partials.title-details', compact('group', 'presentations', 'chosenPanel', 'adviser'));
+    }
 
     public function index(NotificationService $notifications)
     {
