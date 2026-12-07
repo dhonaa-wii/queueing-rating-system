@@ -19,10 +19,10 @@ use Illuminate\Support\Facades\Storage;
  */
 class GradePdfExporter
 {
-    public function renderTrackTitles(string $track, Collection $rows, ?EvaluationLetterhead $letterhead): string
+    public function renderTrackTitles(string $track, Collection $rows, ?EvaluationLetterhead $letterhead, bool $public = false): string
     {
         return $this->toPdf(view('admin.reports.track-titles-pdf', [
-            'track' => $track, 'rows' => $rows, 'letterhead' => $letterhead,
+            'track' => $track, 'rows' => $rows, 'letterhead' => $letterhead, 'public' => $public,
         ])->render(), 'portrait');
     }
 

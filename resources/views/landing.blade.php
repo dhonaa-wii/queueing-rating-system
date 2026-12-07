@@ -85,6 +85,7 @@
             position: relative;
             overflow: hidden;
         }
+        .hero-section:has(#title-results:not([hidden])) { overflow: clip visible; }
 
         .hero-section::before {
             content: "";
@@ -189,11 +190,33 @@
         }
 
         /* ---------- Hero visual: queue ticket stack ---------- */
+        .hero-search-anchor > .landing-title-search {
+            position: relative;
+            width: min(24rem, 100%);
+            z-index: 5;
+        }
+        @media (min-width: 768px) {
+            .hero-search-anchor {
+                display: grid;
+                min-height: 21rem;
+                align-content: center;
+                justify-items: center;
+                gap: 2.5rem;
+            }
+        }
+        @media (max-width: 767.98px) {
+            .hero-search-anchor { display: contents; }
+            .hero-search-anchor > .landing-title-search {
+                position: absolute;
+                width: min(24rem, calc(100% - 1.5rem));
+                top: calc(100% + .35rem);
+                right: .75rem;
+            }
+        }
         .hero-visual {
             position: relative;
-            height: 21rem;
-            max-width: 24rem;
-            margin-inline: auto;
+            width: min(24rem, 100%);
+            padding-top: 3.2rem;
         }
 
         .hero-visual-badge {
@@ -231,7 +254,7 @@
         }
 
         .queue-ticket-back {
-            top: 3.2rem;
+            position: relative;
             transform: rotate(-3.5deg);
             opacity: 0.75;
             box-shadow: var(--brand-shadow);
@@ -841,8 +864,9 @@
                     </div>
                 </div>
 
-                <div class="col-md-5 col-lg-6 d-none d-md-block">
-                    <div class="hero-visual reveal" style="--reveal-delay: 0.15s;">
+                <div class="col-md-5 col-lg-6 hero-search-anchor">
+                    @include('partials.landing-title-search')
+                    <div class="hero-visual reveal d-none d-md-block" style="--reveal-delay: 0.15s;">
                         <span class="hero-visual-badge"><span class="hero-visual-badge-dot"></span> Room 3B &middot; 09:42 AM</span>
 
                         <div class="queue-ticket queue-ticket-back">
@@ -1159,5 +1183,7 @@
             reveals.forEach(function (el) { observer.observe(el); });
         })();
     </script>
+    @stack('styles')
+    @stack('scripts')
 </body>
 </html>

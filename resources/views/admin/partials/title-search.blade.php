@@ -1,9 +1,17 @@
-<div class="title-search" data-url="{{ route('admin.dashboard.titles') }}" data-tracks="{{ route('admin.dashboard.tracks') }}">
+@php($public = $public ?? false)
+<div class="title-search {{ $public ? 'landing-title-search' : '' }}" role="search"
+     data-url="{{ route($public ? 'landing.titles' : 'admin.dashboard.titles') }}" data-tracks="{{ route($public ? 'landing.tracks' : 'admin.dashboard.tracks') }}">
+    @if ($public)<span class="landing-search-icon" aria-hidden="true"><x-icon name="search" /></span>@endif
     <input id="title-query" type="search" class="form-control form-control-sm rounded-pill"
-           aria-label="Search research titles" aria-controls="title-results"
-           placeholder="Search titles or /track" autocomplete="off" maxlength="300">
+           aria-label="{{ $public ? 'Search titles' : 'Search research titles' }}" aria-controls="title-results"
+           placeholder="{{ $public ? 'Search titles' : 'Search titles or /track' }}" autocomplete="off" maxlength="300">
     <div id="title-results" hidden>
-        <div data-matches></div>
+        <div data-matches>
+            @if ($public)
+                <p class="title-search-hint">Search by track with <strong>/track</strong>, for example <strong>/web</strong>.</p>
+            @endif
+            <div data-match-list></div>
+        </div>
         <section data-detail aria-labelledby="title-detail-heading" hidden>
             <button type="button" class="title-back">Back</button>
             <div class="title-detail-content">
@@ -25,6 +33,7 @@
     #title-results ul { list-style: none; padding: 0; margin: 0; }
     #title-results button, [data-matches] p { margin: 0; padding: .65rem .9rem; overflow-wrap: anywhere; font-size: .85rem; }
     #title-results button { width: 100%; text-align: start; border: 0; background: transparent; color: inherit; }
+    #title-results .title-search-hint { font-size: .78rem; color: var(--brand-muted); border-bottom: 1px solid var(--brand-border); }
     #title-results button:hover, #title-results button:focus-visible { background: var(--brand-accent-tint); color: var(--brand-accent); }
     #title-results .track-link { display: block; padding: .65rem .9rem; font-size: .85rem; font-weight: 600; color: inherit; text-decoration: none; }
     #title-results .track-link:is(:hover, :focus-visible) { background: var(--brand-accent-tint); color: var(--brand-accent); }
@@ -43,11 +52,11 @@
     #title-results small { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .2rem; color: var(--brand-muted); }
     .title-track { border-radius: 1rem; padding: .1rem .5rem; color: var(--brand-accent); background: var(--brand-accent-tint); }
     @media (min-width: 576px) {
-        .title-search { margin-inline-start: 1rem; }
+        .admin-topbar .title-search { margin-inline-start: 1rem; }
     }
     @media (max-width: 575.98px) {
         .admin-topbar { position: relative; flex-wrap: wrap; padding-bottom: 3.4rem; }
-        .title-search { position: absolute; bottom: .65rem; left: 1.5rem; right: 1.5rem; width: auto; }
+        .admin-topbar .title-search { position: absolute; bottom: .65rem; left: 1.5rem; right: 1.5rem; width: auto; }
         #title-results { width: 100%; }
     }
 </style>
@@ -63,6 +72,7 @@
     let timer;
     let active;
     const matches = panel.querySelector('[data-matches]');
+    const matchList = matches.querySelector('[data-match-list]');
     const detail = panel.querySelector('[data-detail]');
     const back = detail.querySelector('.title-back');
     const body = detail.querySelector('[data-detail-body]');
@@ -132,7 +142,7 @@
     function message(text) {
         const paragraph = document.createElement('p');
         paragraph.textContent = text;
-        matches.replaceChildren(paragraph);
+        matchList.replaceChildren(paragraph);
         status.textContent = text;
     }
 
@@ -177,7 +187,7 @@
                     const title = document.createElement('strong');
                     title.textContent = row.title;
                     const details = document.createElement('small');
-                    details.textContent = row.category;
+                    details.textContent = [row.college, row.category].filter(Boolean).join(' · ');
                     if (row.track) {
                         const badge = document.createElement('span');
                         badge.className = 'title-track';
@@ -188,7 +198,7 @@
                     item.append(button);
                     list.append(item);
                 }
-                matches.replaceChildren(list);
+                matchList.replaceChildren(list);
                 status.textContent = rows.length + (tracks ? ' matching tracks' : ' matching titles');
             } catch (error) {
                 if (!request.signal.aborted) message('Couldn’t load titles. Try again.');
