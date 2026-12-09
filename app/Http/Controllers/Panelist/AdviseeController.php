@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Panelist\Concerns\RendersEvaluationSheets;
 use App\Models\EvaluationLetterhead;
 use App\Models\PresentationAttempt;
-use App\Models\ResearchGroup;
 use App\Services\AdviseeService;
 use App\Services\GradePdfExporter;
 use App\Services\RecommendationSummaryService;
@@ -32,11 +31,7 @@ class AdviseeController extends Controller
         // One row per attempt — a group that went to Re-Defense has its first
         // attempt under Completed and the follow-up under Upcoming.
         // A group with no attempt yet (not queued) still belongs on the list.
-        $rows = $groups->flatMap(function (ResearchGroup $group) {
-            return $group->presentationAttempts->isEmpty()
-                ? [(object) ['group' => $group, 'attempt' => null]]
-                : $group->presentationAttempts->map(fn ($attempt) => (object) ['group' => $group, 'attempt' => $attempt])->all();
-        });
+        $rows = $advisees->presentationRows($groups);
 
         $isDone = fn ($row) => (bool) $row->attempt?->presentationStatus?->is_terminal;
 

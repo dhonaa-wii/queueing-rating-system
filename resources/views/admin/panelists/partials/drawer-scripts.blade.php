@@ -25,6 +25,7 @@
             var currentId = null;
             var currentAccountStatus = null;
             var currentRows = [];
+            var adviseeRows = [];
             var activeTab = 'all';
 
             function escapeHtml(value) {
@@ -42,25 +43,39 @@
             function renderRows() {
                 var needle = (searchInput.value || '').toLowerCase().trim();
 
-                var filtered = currentRows.filter(function (row) {
-                    if (activeTab !== 'all' && row.status !== activeTab) {
+                var showingAdvisees = activeTab === 'advisees';
+                overlay.querySelector('[data-assignment-head]').classList.toggle('d-none', showingAdvisees);
+                overlay.querySelector('[data-advisee-head]').classList.toggle('d-none', !showingAdvisees);
+                searchInput.placeholder = showingAdvisees ? 'Search advisees' : 'Search assigned groups';
+
+                var filtered = (showingAdvisees ? adviseeRows : currentRows).filter(function (row) {
+                    if (!showingAdvisees && activeTab !== 'all' && row.status !== activeTab) {
                         return false;
                     }
                     if (!needle) {
                         return true;
                     }
-                    var haystack = (row.groupReference + ' ' + row.titleOrLeader + ' ' + row.category).toLowerCase();
-                    return haystack.indexOf(needle) !== -1;
+                    var fields = showingAdvisees
+                        ? [row.groupReference, row.title, row.category, row.leader, row.room, row.track, row.year]
+                        : [row.groupReference, row.titleOrLeader, row.category];
+                    return fields.join(' ').toLowerCase().indexOf(needle) !== -1;
                 });
 
                 if (filtered.length === 0) {
                     rowsEl.innerHTML = '';
+                    emptyEl.textContent = needle ? 'No groups match your search.' : (showingAdvisees ? 'No advisees.' : 'No assigned groups.');
                     emptyEl.classList.remove('d-none');
                     return;
                 }
 
                 emptyEl.classList.add('d-none');
                 rowsEl.innerHTML = filtered.map(function (row) {
+                    if (showingAdvisees) {
+                        return '<tr><td>' + escapeHtml(row.title || '—') + '<div class="text-brand-muted">' + escapeHtml(row.leader) + '</div></td>'
+                            + '<td>' + escapeHtml(row.category) + '</td>'
+                            + '<td>' + escapeHtml(row.track || '—') + '</td>'
+                            + '<td>' + escapeHtml(row.year || '—') + '</td></tr>';
+                    }
                     var timeCell = row.status === 'deferred'
                         ? '<span class="badge badge-danger-tint">Deferred</span>'
                         : escapeHtml(row.dateTimeDisplay);
@@ -110,6 +125,7 @@
                 statusBtn.textContent = currentAccountStatus === 'INACTIVE' ? 'Activate' : 'Deactivate';
 
                 currentRows = data.assignedGroups || [];
+                adviseeRows = data.advisees || [];
                 renderRows();
             }
 
@@ -132,6 +148,7 @@
                 fetch('{{ url('admin/panelists') }}/' + id, { headers: { Accept: 'application/json' } })
                     .then(function (res) { return res.json(); })
                     .then(function (data) {
+                        if (currentId !== id) return;
                         renderPayload(data);
                         loadingEl.classList.add('d-none');
                         contentEl.classList.remove('d-none');
@@ -143,6 +160,7 @@
             }
 
             function closeDrawer() {
+                currentId = null;
                 overlay.classList.remove('is-open');
                 document.body.style.overflow = '';
 

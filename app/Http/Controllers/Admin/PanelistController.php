@@ -14,6 +14,8 @@ use App\Models\Student;
 use App\Models\User;
 use App\Models\UserProfile;
 use App\Models\UserRole;
+use App\Services\AdviseeService;
+use App\Support\AdminCollege;
 use App\Services\PanelistCredentialGenerator;
 use App\Services\PanelistConflictService;
 use App\Services\RoomQueuePreviewService;
@@ -147,13 +149,14 @@ class PanelistController extends Controller
      * counts, the cross-category assigned-groups list, and whether this
      * panelist currently holds a live scheduling conflict.
      */
-    public function show(Request $request, User $panelist, PanelistConflictService $conflicts)
+    public function show(Request $request, User $panelist, PanelistConflictService $conflicts, AdviseeService $advisees)
     {
         $this->ensureIsPanelist($panelist);
 
         $panelist->load(['profile', 'accountStatus', 'panelistProfile.college']);
 
         $assignmentData = $this->assignedGroupsPayload($panelist);
+        $advisedGroups = $advisees->groupsFor($panelist)->filter(fn ($group) => AdminCollege::owns($group));
 
         $panelistConflicts = $conflicts->scanAllConflicts()->filter(fn (array $item) => $item['panelistId'] === $panelist->id);
 
@@ -177,6 +180,20 @@ class PanelistController extends Controller
             'accountStatusName' => $panelist->accountStatus?->name,
             'summary' => $assignmentData['summary'],
             'assignedGroups' => $assignmentData['rows'],
+            'advisees' => $advisees->presentationRows($advisedGroups)->map(function ($row) {
+                $group = $row->group;
+                $attempt = $row->attempt;
+
+                return [
+                    'groupReference' => $group->group_reference,
+                    'title' => $group->current_project_title ?: $group->proposedTitles->pluck('title_text')->filter()->implode('; '),
+                    'leader' => $group->leader()?->full_name,
+                    'category' => $group->category->name,
+                    'room' => $attempt?->attemptSchedule?->presentationDateRoom?->room_name,
+                    'track' => $group->students->pluck('research_track_name')->filter()->unique()->implode(', '),
+                    'year' => $group->category->academicYear?->name,
+                ];
+            })->values(),
             'hasConflict' => $panelistConflicts->isNotEmpty(),
             'conflictMessages' => $panelistConflicts->pluck('message')->unique()->values(),
         ]);
