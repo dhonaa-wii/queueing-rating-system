@@ -43,6 +43,10 @@ use App\Http\Controllers\LandingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', LandingController::class)->name('landing');
+Route::get('/research-titles', [LandingController::class, 'searchTitles'])->name('landing.titles');
+Route::get('/research-titles/{groupId}', [LandingController::class, 'titleDetails'])->whereNumber('groupId')->name('landing.title-details');
+Route::get('/research-tracks', [LandingController::class, 'searchTracks'])->name('landing.tracks');
+Route::get('/research-track-titles', [LandingController::class, 'trackTitles'])->name('landing.track-titles');
 
 // Help Center / User Guide — public on purpose: students have no accounts, and
 // someone locked out of their own needs it most. One page for every role.

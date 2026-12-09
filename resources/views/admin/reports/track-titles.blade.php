@@ -57,7 +57,7 @@
         </div>
         <div class="toolbar no-print">
             <button type="button" data-print class="btn btn-outline-brand">Print all</button>
-            <a class="btn btn-brand" href="{{ route('admin.dashboard.track-titles', ['track' => $track, 'pdf' => 1]) }}">Export all to PDF</a>
+            <a class="btn btn-brand" href="{{ route(($public ?? false) ? 'landing.track-titles' : 'admin.dashboard.track-titles', ['track' => $track, 'pdf' => 1]) }}">Export all to PDF</a>
         </div>
     </header>
     <div class="table-wrap">@include('admin.reports.partials.track-titles-table', ['pdf' => false])</div>

@@ -137,16 +137,23 @@
                 <button type="button" class="notification-tab active" data-drawer-tab="all" role="tab">All</button>
                 <button type="button" class="notification-tab" data-drawer-tab="completed" role="tab">Completed</button>
                 <button type="button" class="notification-tab" data-drawer-tab="deferred" role="tab">Deferred</button>
+                <button type="button" class="notification-tab" data-drawer-tab="advisees" role="tab">Advisees</button>
             </div>
 
             <div class="panelist-drawer-scroll" data-drawer-scroll>
                 <table class="table table-sm align-middle small mb-0">
                     <thead>
-                        <tr>
+                        <tr data-assignment-head>
                             <th>Date &amp; Time</th>
                             <th>Title / Leader</th>
                             <th>Other Panels</th>
                             <th>Category</th>
+                        </tr>
+                        <tr data-advisee-head class="d-none">
+                            <th>Title / Leader</th>
+                            <th>Category</th>
+                            <th>Track</th>
+                            <th>Year</th>
                         </tr>
                     </thead>
                     <tbody data-drawer-rows></tbody>

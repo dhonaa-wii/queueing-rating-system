@@ -55,6 +55,16 @@ class AdviseeService
             ->values();
     }
 
+    /** Include every presentation attempt and groups still waiting for their first. */
+    public function presentationRows(Collection $groups): Collection
+    {
+        return $groups->flatMap(function (ResearchGroup $group) {
+            return $group->presentationAttempts->isEmpty()
+                ? [(object) ['group' => $group, 'attempt' => null]]
+                : $group->presentationAttempts->map(fn ($attempt) => (object) ['group' => $group, 'attempt' => $attempt])->all();
+        });
+    }
+
     public function advises(User $user, ResearchGroup $group): bool
     {
         $user->loadMissing(['profile', 'panelistProfile']);
